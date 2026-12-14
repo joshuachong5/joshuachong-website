@@ -21,6 +21,12 @@ export const socialLinks = {
   email: "mailto:joshchong5@gmail.com",
 };
 
+export const trajectoryOptimization = {
+  summary:
+    "I built a B-spline trajectory optimizer that finds a smooth, minimum-curvature racing line within cone-defined track boundaries. I integrated it with CarMaker in Python to evaluate the resulting line in simulation.",
+  result: "17% lower lap time in CarMaker simulations",
+};
+
 export const experienceEntries = [
   {
     title: "Path Planning Captain",

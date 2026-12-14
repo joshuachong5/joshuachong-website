@@ -3,10 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { socialLinks } from "@/data/site";
+import circuitStyles from "@/components/circuit/circuit.module.css";
 
 export function SiteHeader() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+
+  if (pathname === "/circuit") {
+    return (
+      <header id="top" className={circuitStyles.header}>
+        <Link href="/" className={circuitStyles.wordmark} aria-label="Joshua Chong home">
+          <span className={circuitStyles.mark} aria-hidden="true">JC</span>
+          <span className={circuitStyles.wordmarkName}>Joshua Chong</span>
+        </Link>
+        <nav className={circuitStyles.headerLinks} aria-label="Main navigation">
+          <Link href="/#projects">Projects</Link>
+          <a href={socialLinks.resume}>Résumé</a>
+          <a href={socialLinks.email}>Contact <span aria-hidden="true">↗</span></a>
+        </nav>
+      </header>
+    );
+  }
 
   const navItems = isHome
     ? [
