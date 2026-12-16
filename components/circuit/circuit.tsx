@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CircuitMap } from "./circuit-map";
-import { currentGarage, garageNumber, garages, TRACK_LENGTH } from "./track";
+import { cmrGarage, isNearGarage, projectStations, TRACK_LENGTH, trackHeading } from "./track";
 import type { createCircuitScene } from "./scene";
 import styles from "./circuit.module.css";
 
@@ -16,9 +16,9 @@ function scrollRange(run: HTMLElement, stage: HTMLElement) {
   };
 }
 
-function scrollToDistance(run: HTMLElement, stage: HTMLElement, distance: number) {
+function scrollToDistance(run: HTMLElement, stage: HTMLElement, distance: number, behavior: ScrollBehavior = "instant") {
   const { start, length } = scrollRange(run, stage);
-  window.scrollTo({ top: start + distance / TRACK_LENGTH * length, behavior: "instant" });
+  window.scrollTo({ top: start + distance / TRACK_LENGTH * length, behavior });
 }
 
 export function Circuit() {
@@ -28,18 +28,17 @@ export function Circuit() {
   const garageAction = useRef<HTMLButtonElement>(null);
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
   const position = useRef(0);
-  const garageView = useRef<number | null>(null);
+  const garageView = useRef(false);
 
   const [distance, setDistance] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [view, setView] = useState<"loading" | "ready" | "unavailable">("loading");
-  const [openGarage, setOpenGarage] = useState<number | null>(null);
+  const [garageOpen, setGarageOpen] = useState(false);
 
-  const activeGarage = currentGarage(distance);
-  const displayedGarage = openGarage ?? activeGarage;
-  const garage = garages[displayedGarage];
-  const starting = activeGarage === -1 && distance < garages[0].stop;
+  const atGarage = garageOpen || isNearGarage(distance);
+  const starting = !atGarage && distance < cmrGarage.stop;
   const ending = distance >= TRACK_LENGTH - 0.5;
+  const trackSection = starting ? "Pit entry" : ending ? "Turn 1 exit" : trackHeading(distance) > 0 ? "Turn 1" : "Pit straight";
 
   useEffect(() => {
     const element = canvas.current;
@@ -49,8 +48,8 @@ export function Circuit() {
     function unavailable() {
       scene.current?.destroy();
       scene.current = null;
-      garageView.current = null;
-      setOpenGarage(null);
+      garageView.current = false;
+      setGarageOpen(false);
       setView("unavailable");
     }
 
@@ -79,7 +78,7 @@ export function Circuit() {
     if (!runElement || !stageElement) return;
 
     function followScroll(instant = false) {
-      if (media.matches || garageView.current !== null || !runElement || !stageElement) return;
+      if (media.matches || garageView.current || !runElement || !stageElement) return;
       const { start, length } = scrollRange(runElement, stageElement);
       const progress = Math.max(0, Math.min(1, (window.scrollY - start) / length));
       const next = progress * TRACK_LENGTH;
@@ -116,28 +115,30 @@ export function Circuit() {
   }, []);
 
   useEffect(() => {
-    if (openGarage !== null) garageAction.current?.focus({ preventScroll: true });
-  }, [openGarage]);
+    if (garageOpen) garageAction.current?.focus({ preventScroll: true });
+  }, [garageOpen]);
 
-  function lookIntoGarage(index: number | null, instant = false) {
-    garageView.current = index;
-    setOpenGarage(index);
-    scene.current?.setGarage(index, instant || window.matchMedia(reducedMotionQuery).matches);
+  function lookIntoGarage(open: boolean) {
+    garageView.current = open;
+    setGarageOpen(open);
+    scene.current?.setGarage(open, window.matchMedia(reducedMotionQuery).matches);
   }
 
   function returnToTrack() {
     if (!window.matchMedia(reducedMotionQuery).matches && run.current && stage.current) {
       scrollToDistance(run.current, stage.current, position.current);
     }
-    lookIntoGarage(null);
+    lookIntoGarage(false);
   }
 
   function jump(next: number) {
-    lookIntoGarage(null, true);
+    lookIntoGarage(false);
     const runElement = run.current;
     const stageElement = stage.current;
     if (!window.matchMedia(reducedMotionQuery).matches && runElement && stageElement) {
-      scrollToDistance(runElement, stageElement, next);
+      // Keep the cockpit and map in sync with the animated scroll.
+      scrollToDistance(runElement, stageElement, next, "smooth");
+      return;
     }
     position.current = next;
     setDistance(next);
@@ -147,16 +148,16 @@ export function Circuit() {
   let actionLabel: string | undefined;
   let onAction: (() => void) | undefined;
   let actionIcon = "↗";
-  if (openGarage !== null) {
+  if (garageOpen) {
     actionLabel = "Back to track";
     actionIcon = "↶";
     onAction = returnToTrack;
   } else if (starting) {
-    actionLabel = "Go to garage 01";
-    onAction = () => jump(garages[0].stop);
-  } else if (activeGarage !== -1 && view === "ready") {
+    actionLabel = "Go to CMR garage";
+    onAction = () => jump(cmrGarage.stop);
+  } else if (atGarage && view === "ready") {
     actionLabel = "Open garage";
-    onAction = () => lookIntoGarage(activeGarage);
+    onAction = () => lookIntoGarage(true);
   } else if (ending) {
     actionLabel = "Back to start";
     actionIcon = "↶";
@@ -168,27 +169,25 @@ export function Circuit() {
       ref={run}
       className={styles.run}
       aria-labelledby="circuit-title"
-      data-open-garage={openGarage === null ? undefined : garage.id}
+      data-open-garage={garageOpen ? "cmr" : undefined}
       onKeyDown={(event) => {
-        if (openGarage === null || event.defaultPrevented || event.key !== "Escape") return;
+        if (!garageOpen || event.defaultPrevented || event.key !== "Escape") return;
         event.preventDefault();
         returnToTrack();
       }}
     >
-      <div ref={stage} className={styles.stage} data-view={view} data-driving={!starting || openGarage !== null}>
+      <div ref={stage} className={styles.stage} data-view={view} data-driving={!starting}>
         <div className={styles.scenery} aria-hidden="true">
           <div className={styles.fallbackRoad} />
           <canvas
             ref={canvas}
             className={styles.scene}
             onPointerMove={(event) => {
-              const hit = openGarage === null ? scene.current?.garageAt(event.clientX, event.clientY) : null;
-              event.currentTarget.style.cursor = hit != null ? "pointer" : "";
+              const hit = !garageOpen && scene.current?.hitsGarage(event.clientX, event.clientY);
+              event.currentTarget.style.cursor = hit ? "pointer" : "";
             }}
             onClick={(event) => {
-              if (openGarage !== null) return;
-              const hit = scene.current?.garageAt(event.clientX, event.clientY);
-              if (hit != null) lookIntoGarage(hit);
+              if (!garageOpen && scene.current?.hitsGarage(event.clientX, event.clientY)) lookIntoGarage(true);
             }}
           />
         </div>
@@ -198,16 +197,22 @@ export function Circuit() {
           <p className={styles.eyebrow}><span />Carnegie Mellon Racing</p>
           <h1 id="circuit-title">Pit straight</h1>
           <p className={styles.instructions}>
-            {reducedMotion ? "Choose a garage on the map to explore the pit lane." : "Scroll to drive. Use the map to jump to a garage."}
+            {reducedMotion ? "Use the map to visit the CMR garage." : "Scroll to drive. Use the map to head to the CMR garage."}
           </p>
         </div>
 
-        <CircuitMap distance={distance} activeGarage={displayedGarage} onJump={jump} />
+        <CircuitMap distance={distance} atGarage={atGarage} onVisitGarage={() => jump(cmrGarage.stop)} />
+
+        {garageOpen && (
+          <ul className="sr-only" aria-label="Garage project stations">
+            {projectStations.map((station) => <li key={station.id}>{station.sign.join(" ")}</li>)}
+          </ul>
+        )}
 
         <div className={styles.bottom}>
           <div className={styles.location}>
-            <p className={styles.locationLabel}>{garage ? `Garage ${garageNumber(displayedGarage)}` : "Circuit position"}</p>
-            <p className={styles.locationName}>{garage?.label ?? (starting ? "Pit entry" : ending ? "Turn 1 exit" : "Turn 1")}</p>
+            <p className={styles.locationLabel}>{garageOpen ? "Inside the garage" : atGarage ? "Pit stop" : "Circuit position"}</p>
+            <p className={styles.locationName}>{atGarage ? cmrGarage.label : trackSection}</p>
             <div className={styles.progress} role="progressbar" aria-label="Progress through the pit straight" aria-valuenow={Math.round(distance / TRACK_LENGTH * 100)}>
               <span style={{ width: `${distance / TRACK_LENGTH * 100}%` }} />
             </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { garageNumber, garages, TRACK_LENGTH, trackPoint } from "./track";
+import { cmrGarage, TRACK_LENGTH, trackPoint } from "./track";
 import styles from "./circuit.module.css";
 
 const MAP_WIDTH = 55;
@@ -48,13 +48,11 @@ function MapPreview({ distance }: { distance: number }) {
     context.strokeStyle = "#57a9f4";
     context.stroke();
 
-    garages.forEach((garage) => {
-      const stop = mapPoint(garage.stop);
-      context.fillStyle = "#f0b76b";
-      context.beginPath();
-      context.arc(stop.x, stop.y, 1.65, 0, Math.PI * 2);
-      context.fill();
-    });
+    const stop = mapPoint(cmrGarage.stop);
+    context.fillStyle = "#f0b76b";
+    context.beginPath();
+    context.arc(stop.x, stop.y, 2.5, 0, Math.PI * 2);
+    context.fill();
   }, []);
 
   return (
@@ -67,11 +65,11 @@ function MapPreview({ distance }: { distance: number }) {
 
 type MapProps = {
   distance: number;
-  activeGarage: number;
-  onJump: (distance: number) => void;
+  atGarage: boolean;
+  onVisitGarage: () => void;
 };
 
-export function CircuitMap({ distance, activeGarage, onJump }: MapProps) {
+export function CircuitMap({ distance, atGarage, onVisitGarage }: MapProps) {
   const map = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -115,24 +113,21 @@ export function CircuitMap({ distance, activeGarage, onJump }: MapProps) {
         <span className={styles.mapToggleIcon} aria-hidden="true">{open ? "−" : "+"}</span>
         <MapPreview distance={distance} />
       </button>
-      <ol id="circuit-map-content" className={styles.mapStops} hidden={!open} aria-label="Garage stops">
-        {garages.map((garage, index) => (
-          <li key={garage.id}>
-            <button
-              type="button"
-              aria-current={activeGarage === index ? "location" : undefined}
-              onClick={() => {
-                onJump(garage.stop);
-                closeMap();
-              }}
-            >
-              <span className={styles.garageNumber}>{garageNumber(index)}</span>
-              <span>{garage.label}</span>
-              <span aria-hidden="true" className={styles.mapArrow}>↗</span>
-            </button>
-          </li>
-        ))}
-      </ol>
+      <ul id="circuit-map-content" className={styles.mapStops} hidden={!open} aria-label="Circuit stops">
+        <li>
+          <button
+            type="button"
+            aria-current={atGarage ? "location" : undefined}
+            onClick={() => {
+              onVisitGarage();
+              closeMap();
+            }}
+          >
+            <span>{cmrGarage.label}</span>
+            <span aria-hidden="true" className={styles.mapArrow}>↗</span>
+          </button>
+        </li>
+      </ul>
     </aside>
   );
 }

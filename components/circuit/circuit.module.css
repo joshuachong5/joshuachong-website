@@ -248,7 +248,7 @@
 
 .mapStops button {
   display: grid;
-  grid-template-columns: 1.55rem 1fr auto;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 0.48rem;
   width: 100%;
@@ -266,13 +266,6 @@
 .mapStops button:hover,
 .mapStops [aria-current] {
   background: #304255;
-}
-
-.garageNumber {
-  color: var(--amber);
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 0.68rem;
-  font-weight: 650;
 }
 
 .mapArrow {
