@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
 import { cmrGarage, isNearGarage, projectStations, TRACK_LENGTH, trackHeading } from "./track";
 import type { createCircuitScene } from "./scene";
@@ -34,11 +35,16 @@ export function Circuit() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [view, setView] = useState<"loading" | "ready" | "unavailable">("loading");
   const [garageOpen, setGarageOpen] = useState(false);
+  const [garageVisitPending, setGarageVisitPending] = useState(false);
 
   const atGarage = garageOpen || isNearGarage(distance);
   const starting = !atGarage && distance < cmrGarage.stop;
   const ending = distance >= TRACK_LENGTH - 0.5;
   const trackSection = starting ? "Pit entry" : ending ? "Turn 1 exit" : trackHeading(distance) > 0 ? "Turn 1" : "Pit straight";
+
+  const finishGarageVisit = useEffectEvent(() => {
+    if (garageVisitPending) lookIntoGarage(true);
+  });
 
   useEffect(() => {
     const element = canvas.current;
@@ -50,6 +56,7 @@ export function Circuit() {
       scene.current = null;
       garageView.current = false;
       setGarageOpen(false);
+      setGarageVisitPending(false);
       setView("unavailable");
     }
 
@@ -58,6 +65,7 @@ export function Circuit() {
       if (cancelled) return;
       scene.current = createCircuitScene(element);
       scene.current.setPosition(position.current, true);
+      if (garageView.current) scene.current.setGarage(true, true);
       setView("ready");
     }).catch(() => {
       if (!cancelled) unavailable();
@@ -80,23 +88,41 @@ export function Circuit() {
     function followScroll(instant = false) {
       if (media.matches || garageView.current || !runElement || !stageElement) return;
       const { start, length } = scrollRange(runElement, stageElement);
-      const progress = Math.max(0, Math.min(1, (window.scrollY - start) / length));
+      const offset = window.scrollY - start;
+      const progress = Math.max(0, Math.min(1, offset / length));
       const next = progress * TRACK_LENGTH;
-      // A map jump may round the browser's scroll offset to the nearest pixel.
-      if (!instant && Math.abs(next - position.current) < 0.1) return;
-      position.current = next;
-      setDistance(next);
-      scene.current?.setPosition(next, instant);
+      if (instant || Math.abs(next - position.current) >= 0.1) {
+        position.current = next;
+        setDistance(next);
+        scene.current?.setPosition(next, instant);
+      }
+
+      // The browser may round the target scroll offset to the nearest pixel.
+      if (Math.abs(offset - cmrGarage.stop / TRACK_LENGTH * length) <= 1) finishGarageVisit();
     }
 
     function syncMotion() {
       setReducedMotion(media.matches);
       if (media.matches) {
+        setGarageVisitPending(false);
         scene.current?.setPosition(position.current, true);
         scene.current?.setGarage(garageView.current, true);
       } else if (runElement && stageElement) {
         scrollToDistance(runElement, stageElement, position.current);
       }
+    }
+
+    function cancelGarageVisit() {
+      setGarageVisitPending(false);
+    }
+
+    function onScrollEnd() {
+      followScroll();
+      cancelGarageVisit();
+    }
+
+    function onScrollKey(event: KeyboardEvent) {
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) cancelGarageVisit();
     }
 
     const onScroll = () => followScroll();
@@ -106,11 +132,19 @@ export function Circuit() {
     media.addEventListener("change", syncMotion);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
+    document.addEventListener("scrollend", onScrollEnd);
+    window.addEventListener("wheel", cancelGarageVisit, { passive: true });
+    window.addEventListener("pointerdown", cancelGarageVisit);
+    window.addEventListener("keydown", onScrollKey);
 
     return () => {
       media.removeEventListener("change", syncMotion);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("scrollend", onScrollEnd);
+      window.removeEventListener("wheel", cancelGarageVisit);
+      window.removeEventListener("pointerdown", cancelGarageVisit);
+      window.removeEventListener("keydown", onScrollKey);
     };
   }, []);
 
@@ -119,6 +153,7 @@ export function Circuit() {
   }, [garageOpen]);
 
   function lookIntoGarage(open: boolean) {
+    setGarageVisitPending(false);
     garageView.current = open;
     setGarageOpen(open);
     scene.current?.setGarage(open, window.matchMedia(reducedMotionQuery).matches);
@@ -132,7 +167,6 @@ export function Circuit() {
   }
 
   function jump(next: number) {
-    lookIntoGarage(false);
     const runElement = run.current;
     const stageElement = stage.current;
     if (!window.matchMedia(reducedMotionQuery).matches && runElement && stageElement) {
@@ -145,6 +179,21 @@ export function Circuit() {
     scene.current?.setPosition(next, true);
   }
 
+  function visitGarage() {
+    if (garageView.current || garageVisitPending) return;
+    if (view === "unavailable") {
+      jump(cmrGarage.stop);
+    } else if (isNearGarage(position.current)) {
+      lookIntoGarage(true);
+    } else if (window.matchMedia(reducedMotionQuery).matches) {
+      jump(cmrGarage.stop);
+      lookIntoGarage(true);
+    } else {
+      setGarageVisitPending(true);
+      jump(cmrGarage.stop);
+    }
+  }
+
   let actionLabel: string | undefined;
   let onAction: (() => void) | undefined;
   let actionIcon = "↗";
@@ -153,8 +202,8 @@ export function Circuit() {
     actionIcon = "↶";
     onAction = returnToTrack;
   } else if (starting) {
-    actionLabel = "Go to CMR garage";
-    onAction = () => jump(cmrGarage.stop);
+    actionLabel = "Visit CMR garage";
+    onAction = visitGarage;
   } else if (atGarage && view === "ready") {
     actionLabel = "Open garage";
     onAction = () => lookIntoGarage(true);
@@ -187,21 +236,24 @@ export function Circuit() {
               event.currentTarget.style.cursor = hit ? "pointer" : "";
             }}
             onClick={(event) => {
-              if (!garageOpen && scene.current?.hitsGarage(event.clientX, event.clientY)) lookIntoGarage(true);
+              if (!garageOpen && scene.current?.hitsGarage(event.clientX, event.clientY)) visitGarage();
             }}
           />
         </div>
         <div className={styles.vignette} aria-hidden="true" />
 
         <div className={styles.intro}>
-          <p className={styles.eyebrow}><span />Carnegie Mellon Racing</p>
-          <h1 id="circuit-title">Pit straight</h1>
+          <p className={styles.eyebrow}>{profile.tagline}</p>
+          <h1 id="circuit-title">{profile.name}</h1>
+          <p className={styles.summary}>
+            I build software for robotics and autonomous systems, including path planning for driverless race cars.
+          </p>
           <p className={styles.instructions}>
-            {reducedMotion ? "Use the map to visit the CMR garage." : "Scroll to drive. Use the map to head to the CMR garage."}
+            {reducedMotion ? "Choose a stop on the circuit map." : "Scroll to drive or use the map."}
           </p>
         </div>
 
-        <CircuitMap distance={distance} atGarage={atGarage} onVisitGarage={() => jump(cmrGarage.stop)} />
+        <CircuitMap distance={distance} atGarage={atGarage} onVisitGarage={visitGarage} />
 
         {garageOpen && (
           <ul className="sr-only" aria-label="Garage project stations">
@@ -220,7 +272,8 @@ export function Circuit() {
 
           <div className={styles.actions}>
             {view === "unavailable" && <p className={styles.viewStatus} role="status">3D view unavailable. Explore with the map.</p>}
-            {actionLabel && (
+            {garageVisitPending && <p className={styles.viewStatus} role="status">Driving to CMR garage</p>}
+            {actionLabel && !garageVisitPending && (
               <button ref={garageAction} type="button" className={styles.action} onClick={onAction}>
                 {actionLabel} <span aria-hidden="true">{actionIcon}</span>
               </button>
