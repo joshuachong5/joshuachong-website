@@ -11,7 +11,7 @@ export const cmrGarage = { label: "Carnegie Mellon Racing", bay: 42, stop: 24 };
 
 export const projectStations = [
   { id: "trajectory-optimization", sign: ["Trajectory", "Optimization"] },
-  { id: "localization", sign: ["Localization"] },
+  { id: "localization", sign: ["EKF", "Localization"] },
   { id: "slam", sign: ["SLAM"] },
   { id: "technical-leadership", sign: ["Technical", "Leadership"] },
 ] as const;

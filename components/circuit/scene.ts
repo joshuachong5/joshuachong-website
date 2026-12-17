@@ -86,20 +86,20 @@ function buildRoad(scene: THREE.Scene) {
   }
 }
 
-function signPanel(lines: readonly string[], width: number, height: number) {
+function signPanel(lines: readonly string[], width: number, height: number, { trimColor = "#f4b962", fontSize = 108, anisotropy = 1 } = {}) {
   const canvas = document.createElement("canvas");
-  canvas.width = 768;
   canvas.height = 320;
+  canvas.width = Math.min(4096, Math.round(canvas.height * width / height));
   const context = canvas.getContext("2d");
   const material = new THREE.MeshBasicMaterial({ color: 0x18252e, toneMapped: false });
 
   if (context) {
     context.fillStyle = "#18252e";
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#f4b962";
+    context.fillStyle = trimColor;
     context.fillRect(0, 0, canvas.width, 12);
     context.fillStyle = "#f6f3ea";
-    context.font = "700 108px sans-serif";
+    context.font = `700 ${fontSize}px sans-serif`;
     context.textAlign = "center";
     context.textBaseline = "middle";
     lines.forEach((line, row) => {
@@ -109,24 +109,27 @@ function signPanel(lines: readonly string[], width: number, height: number) {
     material.color.set(0xffffff);
     material.map = new THREE.CanvasTexture(canvas);
     material.map.colorSpace = THREE.SRGBColorSpace;
+    material.map.anisotropy = anisotropy;
   }
 
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
 }
 
-function buildGarage(scene: THREE.Scene) {
+function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   const wall = paint(0xaab2b1);
   const roof = paint(0x434e58);
   const columns = paint(0xd8dace);
-  const doorPaint = paint(0x303943);
-  const slat = paint(0x4c5962);
-  const glass = paint(0x4a697e, 0.28);
+  const fascia = paint(0x242d35);
+  const raceRed = paint(0xb7333e);
+  const doorPaint = paint(0x313a42, 0.57);
+  const slat = paint(0x46535d, 0.52);
+  const doorTrack = paint(0x303840);
   const amber = new THREE.MeshBasicMaterial({ color: 0xf7b957 });
   const concrete = paint(0x858981);
   const innerWall = paint(0x9aa4aa);
   const wallBase = paint(0x505c63);
-  const ceiling = paint(0x66727c);
-  const ceilingLight = new THREE.MeshBasicMaterial({ color: 0xe2efff });
+  const ceiling = new THREE.MeshStandardMaterial({ color: 0x68717a, emissive: 0x48434a, emissiveIntensity: 0.5 });
+  const ceilingLight = new THREE.MeshBasicMaterial({ color: 0xffe3bd, toneMapped: false });
   const coneMaterial = paint(0xf48242);
   const coneGeometry = new THREE.CylinderGeometry(0.048, 0.23, 0.55, 12);
   const garage = new THREE.Group();
@@ -137,43 +140,48 @@ function buildGarage(scene: THREE.Scene) {
   const interior = new THREE.Group();
   interior.name = "interior";
   garage.add(interior);
-  box(garage, roof, [12.9, 0.33, GARAGE_WIDTH + 1], [5.4, 4.32, 0]);
-  box(garage, columns, [0.19, 0.17, GARAGE_WIDTH + 1], [-1.04, 4.36, 0]);
+  box(garage, roof, [12.9, 0.27, GARAGE_WIDTH + 0.8], [5.4, 4.59, 0]);
+  box(garage, fascia, [0.65, 1.16, GARAGE_WIDTH + 0.48], [-0.66, 4.03, 0]);
+  box(garage, raceRed, [0.08, 0.085, GARAGE_WIDTH + 0.48], [-1.02, 3.49, 0]);
   box(interior, concrete, [GARAGE_DEPTH + 0.2, 0.08, GARAGE_WIDTH], [GARAGE_DEPTH / 2, 0, 0]);
   box(interior, innerWall, [0.25, 4.05, GARAGE_WIDTH], [GARAGE_DEPTH, 2.02, 0]);
   box(interior, wallBase, [0.025, 0.55, 12.8], [GARAGE_DEPTH - 0.14, 0.31, 0]);
   box(interior, ceiling, [GARAGE_DEPTH, 0.16, 13.13], [GARAGE_DEPTH / 2, 3.99, 0]);
   for (const side of [-1, 1]) {
     box(garage, wall, [GARAGE_DEPTH, 4.05, 1.45], [GARAGE_DEPTH / 2, 2.02, side * 7.075]);
+    box(garage, fascia, [GARAGE_DEPTH + 0.78, 0.56, 0.19], [5.24, 4.27, side * 7.8]);
+    box(garage, raceRed, [GARAGE_DEPTH + 1.42, 0.085, 0.08], [5.27, 3.49, side * 7.84]);
     box(interior, wallBase, [GARAGE_DEPTH, 0.55, 0.025], [GARAGE_DEPTH / 2, 0.31, side * 6.34]);
-    box(interior, ceilingLight, [7.3, 0.06, 0.24], [6.1, 3.89, side * 3.15]);
     box(garage, wall, [0.64, 4.15, 1.55], [0.36, 2.05, side * 7.025]);
-    box(garage, columns, [0.95, 3.43, 0.38], [0.21, 1.7, side * 6.35]);
-    box(garage, amber, [0.09, 1.28, 0.11], [-0.29, 0.84, side * 6.35]);
+    box(garage, columns, [2.2, 3.43, 0.42], [0.47, 1.7, side * 6.4]);
+    box(garage, doorTrack, [0.22, 3.31, 0.13], [1.37, 1.69, side * 6.22]);
+    box(garage, amber, [0.09, 0.72, 0.095], [-0.66, 0.84, side * 6.4]);
 
     const cone = new THREE.Mesh(coneGeometry, coneMaterial);
     cone.position.set(-3.15, 0.27, side * 6.5);
     garage.add(cone);
   }
-  box(garage, columns, [0.84, 0.8, GARAGE_WIDTH], [0.22, 3.75, 0]);
-  box(garage, amber, [0.24, 0.075, 12.65], [-0.26, 3.35, 0]);
+  box(garage, doorTrack, [2.02, 0.19, 12.84], [0.42, 3.43, 0]);
+  box(garage, doorTrack, [0.15, 0.024, 12.56], [1.32, 0.046, 0]);
 
   const door = new THREE.Group();
-  door.position.y = 3.3;
+  door.position.set(1.36, 3.3, 0);
   garage.add(door);
   const doorFace = box(door, doorPaint, [0.14, 3.23, 12.46], [0.11, -1.61, 0]);
-  box(door, glass, [0.1, 0.41, 11.85], [0.02, -0.68, 0]);
-  for (let row = 0; row < 6; row += 1) {
-    box(door, slat, [0.04, 0.024, 12.2], [0.02, -2.88 + row * 0.36, 0]);
+  for (let row = 0; row < 13; row += 1) {
+    box(door, slat, [0.055, 0.072, 12.3], [0.026, -3 + row * 0.238, 0]);
   }
+  box(door, doorTrack, [0.14, 0.11, 12.44], [0.068, -3.14, 0]);
 
-  const sign = signPanel(["Carnegie Mellon", "Racing"], 5.05, 1.95);
-  sign.position.set(-2.05, 2.88, 9.9);
-  sign.rotation.y = -0.21;
-  garage.add(sign);
-  const back = box(garage, roof, [5.16, 2.06, 0.095], [-2.04, 2.88, 9.84]);
-  back.rotation.y = sign.rotation.y;
-  box(garage, roof, [0.11, 2.05, 0.13], [-2.04, 1, 9.85]);
+  const blade = signPanel(["Carnegie Mellon", "Racing"], 4.9, 1.5, {
+    trimColor: "#b7333e",
+    fontSize: 132,
+    anisotropy: signAnisotropy,
+  });
+  blade.position.set(-2.35, 3.79, 8.37);
+  garage.add(blade);
+  box(garage, fascia, [5.02, 1.62, 0.18], [-2.35, 3.79, 8.25]);
+  box(garage, doorTrack, [1.08, 0.18, 0.56], [-0.28, 3.79, 8.02]);
 
   projectStations.forEach((project, index) => {
     const station = new THREE.Group();
@@ -185,13 +193,18 @@ function buildGarage(scene: THREE.Scene) {
     for (const side of [-1, 1]) {
       box(station, wallBase, [0.83, 0.85, 0.46], [0.06, 0.46, side * 0.97]);
     }
+    box(station, fascia, [0.32, 0.12, 2.17], [-1.06, 3.82, 0]);
+    box(station, ceilingLight, [0.22, 0.055, 2.01], [-1.06, 3.746, 0]);
+    const workLight = new THREE.PointLight(0xffce99, 20, 5.8);
+    workLight.position.set(-1.06, 3.64, 0);
+    station.add(workLight);
     const display = signPanel(project.sign, 2.75, 1.18);
     display.position.set(0.57, 2.33, 0);
     display.rotation.y = -Math.PI / 2;
     station.add(display);
   });
 
-  return { door, hotspots: [doorFace, sign] };
+  return { door, hotspots: [doorFace, blade] };
 }
 
 function buildBackdrop(scene: THREE.Scene) {
@@ -266,7 +279,8 @@ export function createCircuitScene(canvas: HTMLCanvasElement) {
   const lookAt = new THREE.Vector3();
   scene.add(camera);
   buildRoad(scene);
-  const { door, hotspots } = buildGarage(scene);
+  const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
+  const { door, hotspots } = buildGarage(scene, signAnisotropy);
   buildBackdrop(scene);
   const cockpit = buildCockpit(camera);
 
