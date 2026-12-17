@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
+import { LocalizationStation } from "./localization-station";
 import { cmrGarage, isNearGarage, projectStations, TRACK_LENGTH, trackHeading } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
 import type { createCircuitScene } from "./scene";
@@ -30,6 +31,8 @@ export function Circuit() {
   const garageAction = useRef<HTMLButtonElement>(null);
   const trajectoryDialog = useRef<HTMLDialogElement>(null);
   const trajectoryMonitor = useRef<HTMLButtonElement>(null);
+  const localizationDialog = useRef<HTMLDialogElement>(null);
+  const localizationMonitor = useRef<HTMLButtonElement>(null);
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
   const position = useRef(0);
   const garageView = useRef(false);
@@ -56,6 +59,7 @@ export function Circuit() {
 
     function unavailable() {
       trajectoryDialog.current?.close();
+      localizationDialog.current?.close();
       scene.current?.destroy();
       scene.current = null;
       garageView.current = false;
@@ -67,8 +71,8 @@ export function Circuit() {
     element.addEventListener("webglcontextlost", unavailable);
     import("./scene").then(({ createCircuitScene }) => {
       if (cancelled) return;
-      scene.current = createCircuitScene(element, (bounds) => {
-        const monitor = trajectoryMonitor.current;
+      scene.current = createCircuitScene(element, (id, bounds) => {
+        const monitor = id === "localization" ? localizationMonitor.current : trajectoryMonitor.current;
         if (!monitor) return;
         monitor.hidden = !bounds;
         if (!bounds) return;
@@ -266,19 +270,25 @@ export function Circuit() {
 
         <CircuitMap distance={distance} atGarage={atGarage} onVisitGarage={visitGarage} />
 
-        <button
-          ref={trajectoryMonitor}
-          type="button"
-          className={styles.trajectoryMonitor}
-          hidden
-          aria-label="View details for Trajectory Optimization"
-          aria-haspopup="dialog"
-          onClick={() => trajectoryDialog.current?.showModal()}
-        >
-          <span className={styles.monitorTitle} aria-hidden="true">Trajectory Optimization</span>
-          <span className={styles.monitorExpand} aria-hidden="true" />
-          <span className={styles.monitorTooltip} aria-hidden="true">View details</span>
-        </button>
+        {[
+          { title: "Trajectory Optimization", monitor: trajectoryMonitor, dialog: trajectoryDialog },
+          { title: "EKF Localization", monitor: localizationMonitor, dialog: localizationDialog },
+        ].map(({ title, monitor, dialog }) => (
+          <button
+            key={title}
+            ref={monitor}
+            type="button"
+            className={styles.exhibitMonitor}
+            hidden
+            aria-label={`View details for ${title}`}
+            aria-haspopup="dialog"
+            onClick={() => dialog.current?.showModal()}
+          >
+            {monitor === trajectoryMonitor && <span className={styles.monitorTitle} aria-hidden="true">{title}</span>}
+            <span className={styles.monitorExpand} aria-hidden="true" />
+            <span className={styles.monitorTooltip} aria-hidden="true">View details</span>
+          </button>
+        ))}
 
         {garageOpen && (
           <ul className="sr-only" aria-label="Garage project stations">
@@ -307,6 +317,7 @@ export function Circuit() {
         </div>
       </div>
       <TrajectoryStation dialogRef={trajectoryDialog} />
+      <LocalizationStation dialogRef={localizationDialog} />
     </main>
   );
 }

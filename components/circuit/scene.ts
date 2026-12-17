@@ -173,8 +173,42 @@ function trajectoryMonitor(anisotropy: number) {
   return { screen, title };
 }
 
-function placeholderBoard(title: string, design: "localization" | "slam" | "leadership") {
-  return canvasPanel(2.53, design === "localization" ? 0.94 : 2.21, (context, width, height) => {
+function localizationMonitor(anisotropy: number) {
+  return canvasPanel(2.53, 1.18, (context, width, height) => {
+    context.fillStyle = "#10232e";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#72dfd0";
+    context.fillRect(0, 0, width, 10);
+    context.fillStyle = "#eef7fe";
+    context.font = `750 ${width * 0.079}px sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("EKF Localization", width / 2, height * 0.155);
+
+    context.save();
+    context.translate(width / 2, height * 0.62);
+    context.rotate(-0.3);
+    context.strokeStyle = "#72dfd0";
+    context.fillStyle = "#72dfd022";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.ellipse(0, 0, width * 0.21, height * 0.22, 0, 0, 2 * Math.PI);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#72dfd0";
+    context.beginPath();
+    context.moveTo(33, 0);
+    context.lineTo(-23, -17);
+    context.lineTo(-12, 0);
+    context.lineTo(-23, 17);
+    context.closePath();
+    context.fill();
+    context.restore();
+  }, anisotropy);
+}
+
+function placeholderBoard(title: string, design: "slam" | "leadership") {
+  return canvasPanel(2.53, 2.21, (context, width, height) => {
     context.scale(width / 400, height / 320);
     context.fillStyle = design === "leadership" ? "#e5e1d5" : "#dbe5e7";
     context.fillRect(0, 0, 400, 320);
@@ -183,19 +217,6 @@ function placeholderBoard(title: string, design: "localization" | "slam" | "lead
     context.fillStyle = "#f5f5ef";
     context.font = "bold 33px sans-serif";
     context.fillText(title, 18, 40, 364);
-
-    if (design === "localization") {
-      context.strokeStyle = "#557b8c";
-      context.lineWidth = 5;
-      for (const [x, y, angle] of [[128, 189, -0.38], [256, 173, 0.35]]) {
-        context.beginPath();
-        context.ellipse(x, y, 83, 54, angle, 0, 2 * Math.PI);
-        context.stroke();
-        context.fillStyle = "#326e8d";
-        context.fillRect(x - 14, y - 12, 28, 24);
-      }
-      return;
-    }
 
     if (design === "slam") {
       const nodes = [[65, 190], [100, 118], [199, 102], [302, 128], [334, 223], [260, 257], [155, 243], [65, 190]];
@@ -295,7 +316,11 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   box(garage, fascia, [5.02, 1.62, 0.18], [-2.35, 3.79, 8.25]);
   box(garage, doorTrack, [1.08, 0.18, 0.56], [-0.28, 3.79, 8.02]);
 
-  const { screen: monitor, title: monitorTitle } = trajectoryMonitor(signAnisotropy);
+  const { screen: trajectoryScreen, title: monitorTitle } = trajectoryMonitor(signAnisotropy);
+  const screens = {
+    "trajectory-optimization": trajectoryScreen,
+    localization: localizationMonitor(signAnisotropy),
+  };
   projectStations.forEach((project, index) => {
     const station = new THREE.Group();
     station.name = project.id;
@@ -311,12 +336,13 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
       box(station, doorTrack, [1.5, 1.05, 2.75], [-0.23, 0.55, 0]);
       box(station, roof, [1.68, 0.14, 2.86], [-0.23, 1.12, 0]);
       box(station, fascia, [0.22, 1.51, 2.75], [0.26, 1.98, 0]);
-      mountPanel(station, monitor, 0.14, 1.98);
+      mountPanel(station, screens[project.id], 0.14, 1.98);
     } else if (project.id === "localization") {
       box(station, roof, [1.38, 0.11, 2.55], [-0.19, 1.12, 0]);
       box(station, wallBase, [0.96, 1.06, 0.66], [-0.19, 0.57, 0.86]);
       box(station, doorTrack, [1.04, 1.06, 0.11], [-0.19, 0.57, -0.95]);
-      mountPanel(station, placeholderBoard("EKF Localization", "localization"), 0.31, 2.2);
+      box(station, fascia, [0.16, 1.28, 2.63], [0.4, 2.2, 0]);
+      mountPanel(station, screens[project.id], 0.31, 2.2);
       const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.08, 10, 24), fascia);
       wheel.rotation.y = Math.PI / 2;
       wheel.position.set(-0.51, 1.52, -0.68);
@@ -344,7 +370,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
     }
   });
 
-  return { door, hotspots: [doorFace, blade], monitor, monitorTitle };
+  return { door, hotspots: [doorFace, blade], screens, monitorTitle };
 }
 
 function buildBackdrop(scene: THREE.Scene) {
@@ -401,8 +427,9 @@ function buildCockpit(camera: THREE.PerspectiveCamera) {
 }
 
 type MonitorBounds = [left: number, top: number, width: number, height: number];
+export type ExhibitId = "trajectory-optimization" | "localization";
 
-export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (bounds: MonitorBounds | null) => void) {
+export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (id: ExhibitId, bounds: MonitorBounds | null) => void) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -422,7 +449,8 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
   scene.add(camera);
   buildRoad(scene);
   const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
-  const { door, hotspots, monitor, monitorTitle } = buildGarage(scene, signAnisotropy);
+  const { door, hotspots, screens, monitorTitle } = buildGarage(scene, signAnisotropy);
+  const exhibitIds = Object.keys(screens) as ExhibitId[];
   buildBackdrop(scene);
   const cockpit = buildCockpit(camera);
 
@@ -432,15 +460,9 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
   let previous = 0;
   let garageProgress = 0;
   let garageOpen = false;
-  let monitorVisible = false;
+  let monitorsInteractive = false;
 
-  function updateMonitorBounds(interactive: boolean) {
-    if (!interactive) {
-      if (monitorVisible) onMonitorBounds(null);
-      monitorVisible = false;
-      return;
-    }
-
+  function projectMonitorBounds(monitor: (typeof screens)[ExhibitId]): MonitorBounds | null {
     const { width, height } = monitor.geometry.parameters;
     const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => (
       monitor.localToWorld(new THREE.Vector3(x * width / 2, y * height / 2, 0)).project(camera)
@@ -449,8 +471,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
     const right = Math.min(100, Math.max(...corners.map(({ x }) => (1 + x) * 50)));
     const top = Math.max(0, Math.min(...corners.map(({ y }) => (1 - y) * 50)));
     const bottom = Math.min(100, Math.max(...corners.map(({ y }) => (1 - y) * 50)));
-    monitorVisible = right > left && bottom > top;
-    onMonitorBounds(monitorVisible ? [left, top, right - left, bottom - top] : null);
+    return right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
   }
 
   function render() {
@@ -488,7 +509,12 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
     const monitorInteractive = garageProgress === 1 && garageOpen;
     monitorTitle.visible = !monitorInteractive;
     renderer.render(scene, camera);
-    updateMonitorBounds(monitorInteractive);
+    if (monitorInteractive || monitorsInteractive) {
+      for (const id of exhibitIds) {
+        onMonitorBounds(id, monitorInteractive ? projectMonitorBounds(screens[id]) : null);
+      }
+    }
+    monitorsInteractive = monitorInteractive;
   }
 
   function animate(now: number) {

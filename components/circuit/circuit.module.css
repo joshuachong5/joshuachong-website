@@ -324,7 +324,7 @@
   background: #ffda9c;
 }
 
-.trajectoryMonitor {
+.exhibitMonitor {
   position: absolute;
   z-index: 1;
   container-type: inline-size;
@@ -333,7 +333,7 @@
   cursor: pointer;
 }
 
-.trajectoryMonitor:focus-visible {
+.exhibitMonitor:focus-visible {
   box-shadow: inset 0 0 1.25rem #8dccff38;
 }
 
@@ -401,18 +401,18 @@
   pointer-events: none;
 }
 
-.trajectoryMonitor:focus-visible .monitorTooltip { visibility: visible; }
+.exhibitMonitor:focus-visible .monitorTooltip { visibility: visible; }
 
 @media (hover: hover) {
-  .trajectoryMonitor:hover {
+  .exhibitMonitor:hover {
     outline: 2px solid #8dccff;
     box-shadow: inset 0 0 1.25rem #8dccff38;
   }
 
-  .trajectoryMonitor:hover .monitorTooltip { visibility: visible; }
+  .exhibitMonitor:hover .monitorTooltip { visibility: visible; }
 }
 
-.run:not([data-open-garage]) .trajectoryMonitor { display: none; }
+.run:not([data-open-garage]) .exhibitMonitor { display: none; }
 
 .action {
   white-space: nowrap;
