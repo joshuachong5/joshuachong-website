@@ -85,10 +85,7 @@ export function TrajectoryStation({ dialogRef }: { dialogRef: RefObject<HTMLDial
       }}
     >
       <header className={styles.header}>
-        <div>
-          <p className={styles.label}>Test track · CarMaker simulation</p>
-          <h2 id="trajectory-station-title">Trajectory Optimization</h2>
-        </div>
+        <h2 id="trajectory-station-title">Trajectory Optimization</h2>
         <form method="dialog">
           <button type="submit" className={styles.close}>Back to garage</button>
         </form>

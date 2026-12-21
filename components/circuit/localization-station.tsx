@@ -53,10 +53,7 @@ export function LocalizationStation({ dialogRef }: { dialogRef: RefObject<HTMLDi
       }}
     >
       <header className={styles.header}>
-        <div>
-          <p className={styles.label}>Carnegie Mellon Racing · Illustrative run</p>
-          <h2 id="localization-station-title">EKF Localization</h2>
-        </div>
+        <h2 id="localization-station-title">EKF Localization</h2>
         <form method="dialog">
           <button type="submit" className={styles.close}>Back to garage</button>
         </form>
@@ -84,7 +81,7 @@ export function LocalizationStation({ dialogRef }: { dialogRef: RefObject<HTMLDi
             {step !== "predict" && <span className={styles.legend}><span className={demoStyles.correctedKey} aria-hidden="true" /> Corrected estimate</span>}
             <span className={styles.legend}><span className={demoStyles.coneKey} aria-hidden="true" /> Mapped cone</span>
             {step === "correct" && <span className={styles.legend}><span className={demoStyles.observedKey} aria-hidden="true" /> Detected cone</span>}
-            <p>Ellipses show modeled position uncertainty.</p>
+            <p>In this illustrative run, the ellipses show modeled position uncertainty.</p>
           </figcaption>
         </figure>
 
