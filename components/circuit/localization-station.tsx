@@ -7,7 +7,7 @@ const steps = {
   predict: {
     label: "Predict",
     title: "Estimate the pose from motion",
-    description: "The filter rotates the car’s velocity into the map frame to predict position and integrates yaw rate to predict heading. The motion Jacobian carries the previous covariance forward, and process noise accounts for uncertainty in the motion inputs.",
+    description: "The extended Kalman filter (EKF) rotates the car’s velocity into the map frame to predict position and integrates yaw rate to predict heading. The motion Jacobian carries the previous covariance forward, and process noise accounts for uncertainty in the motion inputs.",
     chart: "The predicted path ends at the saved car pose, with a heading arrow and a position uncertainty ellipse. A mapped cone sits ahead of the car.",
   },
   correct: {

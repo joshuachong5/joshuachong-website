@@ -339,8 +339,10 @@
 
 .exhibitMonitor[data-station="localization"] { --exhibit-accent: #9aeadd; }
 .exhibitMonitor[data-station="slam"] { --exhibit-accent: #f4bf76; }
-
-.placeholderPanel { pointer-events: none; }
+.exhibitMonitor[data-station="technical-leadership"] {
+  --exhibit-accent: #ffd4bf;
+  --exhibit-icon-background: #572d33;
+}
 
 .run .exhibitMonitor:focus-visible { outline: none; }
 
@@ -365,22 +367,39 @@
   pointer-events: none;
 }
 
-.placeholderPanel .monitorTitle,
+.exhibitMonitor[data-station="technical-leadership"] .monitorTitle,
 .exhibitMonitor[data-station="slam"] .monitorTitle {
   inset: 9% 4.5% auto;
   text-align: left;
 }
 
-.leadershipColumns {
+.leadershipColumns,
+.leadershipCards {
   position: absolute;
-  inset: 33% -3% auto 7%;
+  inset-inline: 7% -3%;
   translate: 0 -50%;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   color: #362e2d;
-  font-size: 5.5cqw;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.14;
+  text-align: left;
+  pointer-events: none;
+}
+
+.leadershipColumns {
+  top: 33%;
+  font-size: 5cqw;
+}
+
+.leadershipCards {
+  top: 60%;
+  font-size: 4.1cqw;
+}
+
+.leadershipCards > span {
+  width: 22cqw;
+  text-align: center;
 }
 
 .monitorExpand {
@@ -391,7 +410,7 @@
   aspect-ratio: 1;
   border: 1px solid currentColor;
   border-radius: 0.25rem;
-  background: #142b38;
+  background: var(--exhibit-icon-background, #142b38);
   color: var(--exhibit-accent);
   pointer-events: none;
 }
@@ -402,6 +421,13 @@
   width: 28%;
   height: 28%;
   content: "";
+}
+
+.exhibitMonitor[data-station="technical-leadership"] .monitorExpand {
+  top: 3%;
+  right: 3%;
+  bottom: auto;
+  width: clamp(0.62rem, 8.5cqw, 1.2rem);
 }
 
 .monitorExpand::before {

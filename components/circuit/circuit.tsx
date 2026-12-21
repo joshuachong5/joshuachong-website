@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
+import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
 import { SlamStation } from "./slam-station";
 import { cmrGarage, isNearGarage, leadershipColumns, projectStations, TRACK_LENGTH, trackHeading } from "./track";
@@ -33,6 +34,7 @@ export function Circuit() {
   const trajectoryDialog = useRef<HTMLDialogElement>(null);
   const localizationDialog = useRef<HTMLDialogElement>(null);
   const slamDialog = useRef<HTMLDialogElement>(null);
+  const leadershipDialog = useRef<HTMLDialogElement>(null);
   const stationPanels = useRef<Partial<Record<(typeof projectStations)[number]["id"], HTMLElement | null>>>({});
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
   const position = useRef(0);
@@ -62,6 +64,7 @@ export function Circuit() {
       trajectoryDialog.current?.close();
       localizationDialog.current?.close();
       slamDialog.current?.close();
+      leadershipDialog.current?.close();
       scene.current?.destroy();
       scene.current = null;
       garageView.current = false;
@@ -275,20 +278,11 @@ export function Circuit() {
         {projectStations.map(({ id, sign }) => {
           const title = sign.join(" ");
           const bindPanel = (element: HTMLElement | null) => { stationPanels.current[id] = element; };
-          if (id === "technical-leadership") {
-            return (
-              <div key={id} ref={bindPanel} className={`${styles.stationPanel} ${styles.placeholderPanel}`} hidden aria-hidden="true">
-                <span className={styles.monitorTitle}>{title}</span>
-                <div className={styles.leadershipColumns}>
-                  {leadershipColumns.map((column) => <span key={column}>{column}</span>)}
-                </div>
-              </div>
-            );
-          }
           const dialog = {
             "trajectory-optimization": trajectoryDialog,
             localization: localizationDialog,
             slam: slamDialog,
+            "technical-leadership": leadershipDialog,
           }[id];
           return (
             <button
@@ -303,6 +297,18 @@ export function Circuit() {
               onClick={() => dialog.current?.showModal()}
             >
               <span className={styles.monitorTitle} aria-hidden="true">{title}</span>
+              {id === "technical-leadership" && (
+                <>
+                  <span className={styles.leadershipColumns} aria-hidden="true">
+                    {leadershipColumns.map(({ id, label }) => <span key={id}>{label}</span>)}
+                  </span>
+                  <span className={styles.leadershipCards} aria-hidden="true">
+                    {leadershipColumns.map(({ id, card }) => (
+                      <span key={id}>{card[0]}<br />{card[1]}</span>
+                    ))}
+                  </span>
+                </>
+              )}
               <span className={styles.monitorExpand} aria-hidden="true" />
               <span className={styles.monitorTooltip} aria-hidden="true">View details</span>
             </button>
@@ -338,6 +344,7 @@ export function Circuit() {
       <TrajectoryStation dialogRef={trajectoryDialog} />
       <LocalizationStation dialogRef={localizationDialog} />
       <SlamStation dialogRef={slamDialog} />
+      <LeadershipStation dialogRef={leadershipDialog} />
     </main>
   );
 }

@@ -16,7 +16,11 @@ export const projectStations = [
   { id: "technical-leadership", sign: ["Technical", "Leadership"] },
 ] as const;
 
-export const leadershipColumns = ["Plan", "Build", "Test"] as const;
+export const leadershipColumns = [
+  { id: "plan", label: "Plan", card: ["Owners", "and scope"], accent: "#edc889" },
+  { id: "progress", label: "In Progress", card: ["Check in", "with team"], accent: "#aac8d1" },
+  { id: "review", label: "Review", card: ["Design", "and code"], accent: "#d5a5a0" },
+] as const;
 
 export function isNearGarage(distance: number) {
   return distance >= cmrGarage.stop - 10 && distance <= cmrGarage.bay + 9;

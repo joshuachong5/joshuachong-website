@@ -1,0 +1,54 @@
+dialog.station {
+  width: min(48rem, calc(100% - 2rem));
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.35rem, 1.4vw, 0.85rem);
+  margin-bottom: 1rem;
+}
+
+.cards button {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.27rem;
+  min-height: 4.5rem;
+  padding: 0.65rem clamp(0.45rem, 1.8vw, 1rem);
+  border: 1px solid #435767;
+  border-top-width: 3px;
+  border-radius: 0.4rem;
+  background: #14202a;
+  color: #f4f7fa;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cards button[aria-pressed="true"] {
+  border-inline-color: #8eacc0;
+  border-bottom-color: #8eacc0;
+  background: #253c50;
+}
+
+.cards button:hover { background: #304454; }
+.cards strong { font-size: clamp(0.78rem, 2vw, 1rem); }
+.cards span { color: #c2d1dc; font-size: 0.74rem; line-height: 1.25; }
+
+.story {
+  border: 1px solid #3e5160;
+  border-radius: 0.5rem;
+  padding: 0.95rem 1rem;
+  background: #192934;
+  color: #d5e2eb;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.story h3 {
+  margin-bottom: 0.35rem;
+  color: #f4f7fa;
+  font-size: 1.08rem;
+  font-weight: 680;
+  line-height: 1.25;
+}

@@ -419,15 +419,88 @@ function leadershipBoard() {
     context.fillStyle = "#773f43";
     context.fillRect(0, 0, 400, 57);
 
-    leadershipColumns.forEach((_, index) => {
+    leadershipColumns.forEach(({ accent }, index) => {
       const x = 16 + index * 128;
       context.fillStyle = "#cecac0";
       context.fillRect(x, 81, 112, 211);
-      context.fillStyle = ["#edc889", "#aac8d1", "#d5a5a0"][index];
-      context.fillRect(x + 12, 132, 81, 38);
-      context.fillRect(x + 12, 186, 81, 38);
+      context.fillStyle = accent;
+      context.fillRect(x + 12, 132, 88, 120);
     });
   });
+}
+
+function buildLeadershipBench(station: THREE.Group) {
+  const casing = paint(0x35434d, 0.46);
+  const trim = paint(0x263037);
+  const keys = paint(0x171f26);
+
+  const laptop = new THREE.Group();
+  laptop.position.set(0.14, 1.19, -0.73);
+  laptop.rotation.y = 0.21;
+  station.add(laptop);
+  box(laptop, casing, [0.52, 0.055, 0.78], [0, 0.03, 0]);
+  box(laptop, keys, [0.23, 0.01, 0.61], [0.045, 0.062, 0]);
+  box(laptop, trim, [0.13, 0.008, 0.22], [-0.16, 0.06, 0]);
+
+  const lid = new THREE.Group();
+  lid.position.set(0.24, 0.054, 0);
+  lid.rotation.z = 0.35;
+  laptop.add(lid);
+  box(lid, casing, [0.048, 0.44, 0.78], [0, 0.22, 0]);
+  const display = canvasPanel(0.72, 0.38, (context, width, height) => {
+    context.fillStyle = "#172b3a";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#405b6c";
+    context.fillRect(width * 0.06, height * 0.12, width * 0.18, height * 0.76);
+    for (const [row, length] of [0.55, 0.36, 0.48].entries()) {
+      context.fillStyle = row === 0 ? "#83bdcd" : "#668496";
+      context.fillRect(width * 0.31, height * (0.22 + row * 0.2), width * length, height * 0.065);
+    }
+  });
+  mountPanel(lid, display, -0.025, 0.22);
+
+  const tray = new THREE.Group();
+  tray.position.set(0.16, 1.233, 0.58);
+  tray.rotation.y = -0.12;
+  tray.rotation.z = 0.22;
+  station.add(tray);
+  box(station, trim, [0.11, 0.08, 0.66], [0.28, 1.23, 0.58]);
+  box(tray, trim, [0.38, 0.036, 0.76], [0, 0.018, 0]);
+  for (const side of [-1, 1]) {
+    box(tray, casing, [0.38, 0.055, 0.036], [0, 0.044, side * 0.36]);
+    box(tray, casing, [0.03, 0.055, 0.69], [side * 0.17, 0.044, 0]);
+  }
+  leadershipColumns.forEach(({ accent }, index) => {
+    const height = 0.037 + index * 0.016;
+    const stack = box(tray, paint(new THREE.Color(accent).getHex()), [0.24, height, 0.17], [0, 0.036 + height / 2, (index - 1) * 0.22]);
+    stack.rotation.y = (index - 1) * 0.13;
+  });
+
+  const stool = new THREE.Group();
+  stool.position.set(-0.46, 0.04, -1.43);
+  stool.rotation.y = Math.atan2(stool.position.z - laptop.position.z, laptop.position.x - stool.position.x);
+  station.add(stool);
+
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.053, 0.46, 10), casing);
+  post.position.y = 0.34;
+  stool.add(post);
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.255, 0.095, 16), paint(0x704345));
+  seat.scale.z = 0.86;
+  seat.position.y = 0.6;
+  stool.add(seat);
+
+  const casterWheel = new THREE.CylinderGeometry(0.046, 0.046, 0.04, 10);
+  for (let spoke = 0; spoke < 5; spoke += 1) {
+    const caster = new THREE.Group();
+    caster.rotation.y = spoke * Math.PI * 2 / 5;
+    stool.add(caster);
+    box(caster, trim, [0.28, 0.045, 0.044], [0.137, 0.112, 0]);
+    box(caster, casing, [0.055, 0.05, 0.053], [0.267, 0.084, 0]);
+    const wheel = new THREE.Mesh(casterWheel, keys);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(0.278, 0.046, 0);
+    caster.add(wheel);
+  }
 }
 
 type StationId = (typeof projectStations)[number]["id"];
@@ -445,8 +518,15 @@ function attachStationTitle(panel: StationPanel, project: (typeof projectStation
 
     if (project.id === "technical-leadership") {
       context.fillStyle = "#362e2d";
-      context.font = `700 ${w * 0.055}px sans-serif`;
-      leadershipColumns.forEach((column, index) => context.fillText(column, w * (0.07 + index * 0.32), h * 0.33));
+      leadershipColumns.forEach(({ label, card }, index) => {
+        const left = w * (0.07 + index * 0.32);
+        context.textAlign = "left";
+        context.font = `700 ${w * 0.05}px sans-serif`;
+        context.fillText(label, left, h * 0.33);
+        context.textAlign = "center";
+        context.font = `700 ${w * 0.041}px sans-serif`;
+        card.forEach((line, row) => context.fillText(line, left + w * 0.11, h * (0.6 + (row - 0.5) * 0.055)));
+      });
     }
   }, anisotropy);
   title.material.transparent = true;
@@ -549,10 +629,11 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
     station.rotation.y = angle;
     interior.add(station);
 
-    box(station, fascia, [0.32, 0.12, 2.17], [-1.06, 3.82, 0]);
-    box(station, ceilingLight, [0.22, 0.055, 2.01], [-1.06, 3.746, 0]);
+    const lightOffset = project.id === "technical-leadership" ? 0.23 : 0;
+    box(station, fascia, [0.32, 0.12, 2.17], [-1.06, 3.82, lightOffset]);
+    box(station, ceilingLight, [0.22, 0.055, 2.01], [-1.06, 3.746, lightOffset]);
     const workLight = new THREE.PointLight(0xffce99, 20, 5.8);
-    workLight.position.set(-1.06, 3.64, 0);
+    workLight.position.set(-1.06, 3.64, lightOffset);
     station.add(workLight);
     if (project.id === "trajectory-optimization") {
       buildTrackModel(station);
@@ -584,11 +665,19 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
       }
       buildSlamEquipment(station, coneGeometry, coneMaterial);
     } else {
+      const boardY = 2.81;
       panel.scale.set(1.32, 0.83, 1);
-      box(station, raceRed, [0.12, 1.94, 3.45], [0.6, 2.45, 0]);
-      mountPanel(station, panel, 0.53, 2.45);
+      box(station, raceRed, [0.12, 1.94, 3.45], [0.6, boardY, 0]);
+      mountPanel(station, panel, 0.53, boardY);
       box(station, roof, [0.92, 0.12, 3.66], [0.27, 1.13, 0]);
       box(station, wallBase, [0.75, 1, 3.38], [0.33, 0.54, 0]);
+      for (const offset of [-0.82, 0.82]) {
+        for (const height of [0.26, 0.55, 0.84]) {
+          box(station, slat, [0.05, 0.25, 1.56], [-0.067, height, offset]);
+          box(station, fascia, [0.065, 0.047, 0.34], [-0.119, height + 0.035, offset]);
+        }
+      }
+      buildLeadershipBench(station);
     }
   });
 
