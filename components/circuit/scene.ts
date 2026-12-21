@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import silverstone from "@/data/silverstone-lines.json";
+import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
 import { cmrGarage, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint } from "./track";
 
 const GARAGE_FRONT = 10.75;
@@ -329,28 +330,94 @@ function buildCalibrationBench(station: THREE.Group, anisotropy: number) {
   mat.add(marker);
 }
 
-function placeholderBoard(design: "slam" | "leadership") {
+function buildSlamEquipment(station: THREE.Group, coneGeometry: THREE.CylinderGeometry, coneMaterial: THREE.Material) {
+  const rubber = paint(0x252e33);
+  const hardware = paint(0x929e9d, 0.48);
+
+  const stack = new THREE.Group();
+  stack.position.set(-2.08, 0.04, 0.72);
+  station.add(stack);
+  for (const height of [0.04, 0.13, 0.22]) {
+    box(stack, rubber, [0.46, 0.055, 0.46], [0, height, 0]);
+    const cone = new THREE.Mesh(coneGeometry, coneMaterial);
+    cone.scale.setScalar(0.8);
+    cone.position.y = height + 0.235;
+    stack.add(cone);
+  }
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.105, 0.06, 12), paint(0xefe1c8));
+  collar.position.y = 0.52;
+  stack.add(collar);
+
+  const equipmentCase = new THREE.Group();
+  equipmentCase.position.set(-1.36, 0.04, -0.37);
+  equipmentCase.rotation.y = -0.12;
+  station.add(equipmentCase);
+  const shell = paint(0x3a4e58);
+  box(equipmentCase, shell, [0.85, 0.39, 1.13], [0, 0.225, 0]);
+  box(equipmentCase, rubber, [0.89, 0.045, 1.17], [0, 0.42, 0]);
+  box(equipmentCase, shell, [0.91, 0.12, 1.19], [0, 0.485, 0]);
+  for (const side of [-1, 1]) {
+    box(equipmentCase, rubber, [0.53, 0.06, 0.15], [0, 0.03, side * 0.4]);
+    box(equipmentCase, hardware, [0.035, 0.14, 0.1], [-0.46, 0.415, side * 0.41]);
+    box(equipmentCase, rubber, [0.10, 0.065, 0.065], [-0.47, 0.29, side * 0.16]);
+  }
+  box(equipmentCase, rubber, [0.065, 0.065, 0.34], [-0.53, 0.29, 0]);
+
+  const rig = new THREE.Group();
+  rig.position.set(-1.29, 0.04, 1.51);
+  station.add(rig);
+  const hub = new THREE.Vector3(0, 0.82, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const spread = 0.39;
+  const legGeometry = new THREE.CylinderGeometry(0.035, 0.043, Math.hypot(spread, hub.y - 0.04), 8);
+  for (const angle of [Math.PI, Math.PI / 3, -Math.PI / 3]) {
+    const foot = new THREE.Vector3(Math.cos(angle) * spread, 0.04, Math.sin(angle) * spread);
+    const leg = new THREE.Mesh(legGeometry, hardware);
+    leg.position.copy(foot).lerp(hub, 0.5);
+    leg.quaternion.setFromUnitVectors(up, hub.clone().sub(foot).normalize());
+    rig.add(leg);
+    box(rig, rubber, [0.11, 0.055, 0.105], [foot.x, 0.028, foot.z]);
+  }
+  box(rig, rubber, [0.19, 0.18, 0.19], [0, 0.86, 0]);
+  box(rig, hardware, [0.36, 0.055, 0.38], [0, 0.97, 0]);
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.22, 16), rubber);
+  housing.position.y = 1.1;
+  rig.add(housing);
+  const window = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19, 0.19, 0.073, 16),
+    paint(0x365e6d, 0.32),
+  );
+  window.position.y = 1.12;
+  rig.add(window);
+  box(rig, paint(0x76cbbf), [0.013, 0.025, 0.055], [-0.18, 1.04, 0]);
+}
+
+function slamBoard(anisotropy: number) {
+  return canvasPanel(2.53, 2.21, (context, width, height) => {
+    context.fillStyle = "#10232e";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = slamColors.observation;
+    context.fillRect(0, 0, width, 8);
+
+    const scale = width * 0.94 / slamPlotWidth;
+    context.translate(width * 0.03, height * 0.22);
+    context.scale(scale, scale);
+    context.fillStyle = "#172b37";
+    context.fillRect(0, 0, slamPlotWidth, slamPlotHeight);
+    context.beginPath();
+    context.rect(0, 0, slamPlotWidth, slamPlotHeight);
+    context.clip();
+    drawSlamDemo(context, "observe", { showLabels: false });
+  }, anisotropy);
+}
+
+function leadershipBoard() {
   return canvasPanel(2.53, 2.21, (context, width, height) => {
     context.scale(width / 400, height / 320);
-    context.fillStyle = design === "leadership" ? "#e5e1d5" : "#dbe5e7";
+    context.fillStyle = "#e5e1d5";
     context.fillRect(0, 0, 400, 320);
-    context.fillStyle = design === "leadership" ? "#773f43" : "#223743";
+    context.fillStyle = "#773f43";
     context.fillRect(0, 0, 400, 57);
-    if (design === "slam") {
-      const nodes = [[65, 190], [100, 118], [199, 102], [302, 128], [334, 223], [260, 257], [155, 243], [65, 190]];
-      context.beginPath();
-      nodes.forEach(([x, y]) => context.lineTo(x, y));
-      context.strokeStyle = "#446b7b";
-      context.lineWidth = 5;
-      context.stroke();
-      for (const [x, y] of nodes) {
-        context.beginPath();
-        context.arc(x, y, 10, 0, Math.PI * 2);
-        context.fillStyle = "#326e8d";
-        context.fill();
-      }
-      return;
-    }
 
     leadershipColumns.forEach((_, index) => {
       const x = 16 + index * 128;
@@ -406,7 +473,6 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   const ceilingLight = new THREE.MeshBasicMaterial({ color: 0xffe3bd, toneMapped: false });
   const coneMaterial = paint(0xf48242);
   const floorTeal = paint(0x589c96);
-  const floorAmber = paint(0xbf9755);
   const coneGeometry = new THREE.CylinderGeometry(0.048, 0.23, 0.55, 12);
   const garage = new THREE.Group();
   garage.name = "cmr-garage";
@@ -462,8 +528,8 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   const screens = {
     "trajectory-optimization": trajectoryMonitor(signAnisotropy),
     localization: localizationMonitor(signAnisotropy),
-    slam: placeholderBoard("slam"),
-    "technical-leadership": placeholderBoard("leadership"),
+    slam: slamBoard(signAnisotropy),
+    "technical-leadership": leadershipBoard(),
   };
   const titles = new Map<StationId, StationPanel>();
   // Positions are measured from the entrance, with positive z to the visitor's right.
@@ -516,13 +582,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
         box(station, doorTrack, [0.14, 1.45, 0.15], [0.12, 0.78, side * 1.02]);
         box(station, doorTrack, [0.85, 0.07, 0.19], [0.04, 0.075, side * 1.02]);
       }
-      for (const [x, z] of [[-0.95, 0.84], [-1.64, 0.63], [-2.19, 0.34]]) {
-        const cone = new THREE.Mesh(coneGeometry, coneMaterial);
-        cone.scale.setScalar(0.58);
-        cone.position.set(x, 0.2, z);
-        station.add(cone);
-      }
-      box(station, floorAmber, [1.62, 0.01, 0.06], [-1.55, 0.05, 1.06]);
+      buildSlamEquipment(station, coneGeometry, coneMaterial);
     } else {
       panel.scale.set(1.32, 0.83, 1);
       box(station, raceRed, [0.12, 1.94, 3.45], [0.6, 2.45, 0]);

@@ -338,6 +338,7 @@
 }
 
 .exhibitMonitor[data-station="localization"] { --exhibit-accent: #9aeadd; }
+.exhibitMonitor[data-station="slam"] { --exhibit-accent: #f4bf76; }
 
 .placeholderPanel { pointer-events: none; }
 
@@ -364,7 +365,8 @@
   pointer-events: none;
 }
 
-.placeholderPanel .monitorTitle {
+.placeholderPanel .monitorTitle,
+.exhibitMonitor[data-station="slam"] .monitorTitle {
   inset: 9% 4.5% auto;
   text-align: left;
 }
