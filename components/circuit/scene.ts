@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import silverstone from "@/data/silverstone-lines.json";
-import { cmrGarage, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint } from "./track";
+import { cmrGarage, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint } from "./track";
 
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
@@ -130,7 +130,7 @@ function mountPanel<T extends THREE.Mesh>(parent: THREE.Group, panel: T, x: numb
 }
 
 function trajectoryMonitor(anisotropy: number) {
-  const screen = canvasPanel(2.63, 1.39, (context, width, height) => {
+  return canvasPanel(2.63, 1.39, (context, width, height) => {
     context.fillStyle = "#10232e";
     context.fillRect(0, 0, width, height);
     context.fillStyle = "#70bcff";
@@ -154,70 +154,188 @@ function trajectoryMonitor(anisotropy: number) {
       context.setLineDash(dash);
       context.stroke();
     }
-
   }, anisotropy);
+}
 
-  const { width, height } = screen.geometry.parameters;
-  const title = canvasPanel(width, height, (context, panelWidth, panelHeight) => {
-    context.fillStyle = "#eef7fe";
-    context.font = `750 ${panelWidth * 0.079}px sans-serif`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(projectStations[0].sign.join(" "), panelWidth / 2, panelHeight * 0.14, panelWidth * 0.92);
-  }, anisotropy);
-  title.material.transparent = true;
-  title.material.depthWrite = false;
-  title.position.z = 0.003;
-  screen.add(title);
+function buildTrackModel(parent: THREE.Group) {
+  const model = new THREE.Group();
+  model.position.set(-1.03, 0, -0.53);
+  model.scale.setScalar(0.92);
+  parent.add(model);
 
-  return { screen, title };
+  box(model, paint(0x283841), [2.42, 0.17, 3.64], [0, 0.125, 0]);
+  box(model, paint(0x687e74), [2.34, 0.06, 3.56], [0, 0.23, 0]);
+
+  const planPoint = ([x, y]: number[]) => new THREE.Vector2((y - 29) * 0.043, (42 - x) * 0.043);
+  const outline = new THREE.Shape(silverstone.left.map(planPoint));
+  outline.holes.push(new THREE.Path(silverstone.right.map(planPoint)));
+  const asphalt = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outline, { depth: 0.055, bevelEnabled: false, steps: 1 }),
+    paint(0x313a41),
+  );
+  asphalt.rotation.x = -Math.PI / 2;
+  asphalt.position.y = 0.26;
+  model.add(asphalt);
+
+  const racingLine = new THREE.CatmullRomCurve3(silverstone.minimumCurvature.map((point) => {
+    const { x, y } = planPoint(point);
+    return new THREE.Vector3(x, 0.33, -y);
+  }), true);
+  model.add(new THREE.Mesh(
+    new THREE.TubeGeometry(racingLine, 160, 0.019, 6, true),
+    new THREE.MeshBasicMaterial({ color: 0x70bcff, toneMapped: false }),
+  ));
+
+  const coneGeometry = new THREE.CylinderGeometry(0.009, 0.027, 0.08, 8);
+  for (const [boundary, material] of [
+    [silverstone.left, paint(0x79baf2)], [silverstone.right, paint(0xf4ad55)],
+  ] as const) {
+    boundary.slice(0, -1).forEach((point, index) => {
+      if (index % 3 !== 0) return;
+      const { x, y } = planPoint(point);
+      const cone = new THREE.Mesh(coneGeometry, material);
+      cone.position.set(x, 0.35, -y);
+      model.add(cone);
+    });
+  }
+}
+
+const calibration = {
+  width: 2.28,
+  depth: 1.12,
+  car: { across: -0.52, forward: -0.1, heading: -0.91 },
+  cone: { across: 0.66, forward: 0.17 },
+  carColor: "#72dfd0",
+  coneColor: "#f3bd72",
+};
+
+function drawCalibrationMat(context: CanvasRenderingContext2D) {
+  const { width, depth, car, cone } = calibration;
+  context.fillStyle = "#213f49";
+  context.fillRect(-width / 2, -depth / 2, width, depth);
+  context.strokeStyle = "#526f77";
+  context.lineWidth = 0.008;
+  context.beginPath();
+  for (let column = -5; column <= 5; column += 1) {
+    context.moveTo(column * 0.2, -0.5);
+    context.lineTo(column * 0.2, 0.5);
+  }
+  for (let row = -2; row <= 2; row += 1) {
+    context.moveTo(-1.07, row * 0.2);
+    context.lineTo(1.07, row * 0.2);
+  }
+  context.stroke();
+  context.strokeStyle = "#89acb1";
+  context.strokeRect(-1.07, -0.5, 2.14, 1);
+
+  context.beginPath();
+  context.setLineDash([0.055, 0.038]);
+  context.moveTo(car.across, -car.forward);
+  context.lineTo(cone.across, -cone.forward);
+  context.stroke();
+  context.setLineDash([]);
+  context.strokeStyle = calibration.coneColor;
+  context.lineWidth = 0.014;
+  context.beginPath();
+  context.arc(cone.across, -cone.forward, 0.19, 0, Math.PI * 2);
+  context.stroke();
 }
 
 function localizationMonitor(anisotropy: number) {
   return canvasPanel(2.53, 1.18, (context, width, height) => {
     context.fillStyle = "#10232e";
     context.fillRect(0, 0, width, height);
-    context.fillStyle = "#72dfd0";
+    context.fillStyle = calibration.carColor;
     context.fillRect(0, 0, width, 10);
-    context.fillStyle = "#eef7fe";
-    context.font = `750 ${width * 0.079}px sans-serif`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText("EKF Localization", width / 2, height * 0.155);
 
+    const { car, cone } = calibration;
+    const scale = Math.min(width * 0.78 / calibration.width, height * 0.66 / calibration.depth);
     context.save();
     context.translate(width / 2, height * 0.62);
-    context.rotate(-0.3);
-    context.strokeStyle = "#72dfd0";
-    context.fillStyle = "#72dfd022";
-    context.lineWidth = 5;
+    context.scale(scale, scale);
+    drawCalibrationMat(context);
+
+    context.save();
+    context.translate(car.across, -car.forward);
+    context.rotate(-(Math.PI / 2 + car.heading));
+    context.fillStyle = "#121a23";
+    for (const across of [-0.14, 0.14]) {
+      context.fillRect(-0.23, across - 0.047, 0.13, 0.094);
+      context.fillRect(0.12, across - 0.047, 0.13, 0.094);
+    }
+    context.fillStyle = calibration.carColor;
+    context.fillRect(-0.23, -0.085, 0.48, 0.17);
+    context.fillRect(0.23, -0.18, 0.07, 0.36);
+    context.fillRect(-0.27, -0.14, 0.07, 0.28);
+    context.fillStyle = "#233541";
+    context.fillRect(-0.105, -0.058, 0.16, 0.116);
+    context.restore();
+
+    context.fillStyle = "#121a23";
+    context.fillRect(cone.across - 0.12, -cone.forward - 0.12, 0.24, 0.24);
+    context.fillStyle = calibration.coneColor;
     context.beginPath();
-    context.ellipse(0, 0, width * 0.21, height * 0.22, 0, 0, 2 * Math.PI);
-    context.fill();
-    context.stroke();
-    context.fillStyle = "#72dfd0";
-    context.beginPath();
-    context.moveTo(33, 0);
-    context.lineTo(-23, -17);
-    context.lineTo(-12, 0);
-    context.lineTo(-23, 17);
-    context.closePath();
+    context.arc(cone.across, -cone.forward, 0.1, 0, Math.PI * 2);
     context.fill();
     context.restore();
   }, anisotropy);
 }
 
-function placeholderBoard(title: string, design: "slam" | "leadership") {
+function buildCalibrationBench(station: THREE.Group, anisotropy: number) {
+  const frame = paint(0x283941);
+  const mat = new THREE.Group();
+  mat.position.set(-0.22, 1.3, 0);
+  mat.rotation.z = 0.17;
+  station.add(mat);
+  box(station, frame, [0.2, 0.16, 2.12], [0.18, 1.255, 0]);
+  box(station, frame, [0.18, 0.05, 2.12], [-0.65, 1.2, 0]);
+  box(mat, frame, [calibration.depth, 0.06, calibration.width], [0, 0, 0]);
+  const surface = canvasPanel(calibration.width, calibration.depth, (context, width, height) => {
+    context.translate(width / 2, height / 2);
+    context.scale(width / calibration.width, height / calibration.depth);
+    drawCalibrationMat(context);
+  }, anisotropy);
+  surface.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  surface.position.y = 0.032;
+  mat.add(surface);
+
+  const { car, cone } = calibration;
+  const miniature = new THREE.Group();
+  miniature.position.set(car.forward, 0.034, car.across);
+  miniature.rotation.y = car.heading;
+  mat.add(miniature);
+  const body = paint(new THREE.Color(calibration.carColor).getHex(), 0.5);
+  const tires = paint(0x171d24);
+  box(miniature, body, [0.48, 0.09, 0.17], [0.01, 0.078, 0]);
+  box(miniature, body, [0.07, 0.034, 0.36], [0.265, 0.063, 0]);
+  box(miniature, body, [0.07, 0.034, 0.28], [-0.235, 0.126, 0]);
+  box(miniature, frame, [0.16, 0.032, 0.116], [-0.025, 0.132, 0]);
+  const wheelGeometry = new THREE.CylinderGeometry(0.065, 0.065, 0.092, 12);
+  for (const x of [-0.165, 0.185]) {
+    for (const z of [-0.14, 0.14]) {
+      const wheel = new THREE.Mesh(wheelGeometry, tires);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(x, 0.065, z);
+      miniature.add(wheel);
+    }
+  }
+
+  box(mat, tires, [0.24, 0.027, 0.24], [cone.forward, 0.046, cone.across]);
+  const marker = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.10, 0.24, 12),
+    paint(new THREE.Color(calibration.coneColor).getHex()),
+  );
+  marker.position.set(cone.forward, 0.1795, cone.across);
+  mat.add(marker);
+}
+
+function placeholderBoard(design: "slam" | "leadership") {
   return canvasPanel(2.53, 2.21, (context, width, height) => {
     context.scale(width / 400, height / 320);
     context.fillStyle = design === "leadership" ? "#e5e1d5" : "#dbe5e7";
     context.fillRect(0, 0, 400, 320);
     context.fillStyle = design === "leadership" ? "#773f43" : "#223743";
     context.fillRect(0, 0, 400, 57);
-    context.fillStyle = "#f5f5ef";
-    context.font = "bold 33px sans-serif";
-    context.fillText(title, 18, 40, 364);
-
     if (design === "slam") {
       const nodes = [[65, 190], [100, 118], [199, 102], [302, 128], [334, 223], [260, 257], [155, 243], [65, 190]];
       context.beginPath();
@@ -234,18 +352,41 @@ function placeholderBoard(title: string, design: "slam" | "leadership") {
       return;
     }
 
-    ["Plan", "Build", "Test"].forEach((column, index) => {
+    leadershipColumns.forEach((_, index) => {
       const x = 16 + index * 128;
       context.fillStyle = "#cecac0";
       context.fillRect(x, 81, 112, 211);
-      context.fillStyle = "#362e2d";
-      context.font = "bold 22px sans-serif";
-      context.fillText(column, x + 12, 112);
       context.fillStyle = ["#edc889", "#aac8d1", "#d5a5a0"][index];
       context.fillRect(x + 12, 132, 81, 38);
       context.fillRect(x + 12, 186, 81, 38);
     });
   });
+}
+
+type StationId = (typeof projectStations)[number]["id"];
+type StationPanel = ReturnType<typeof canvasPanel>;
+
+function attachStationTitle(panel: StationPanel, project: (typeof projectStations)[number], anisotropy: number) {
+  const { width, height } = panel.geometry.parameters;
+  const isBoard = project.id === "slam" || project.id === "technical-leadership";
+  const title = canvasPanel(width, height, (context, w, h) => {
+    context.fillStyle = "#eef7fe";
+    context.font = `750 ${w * 0.079}px sans-serif`;
+    context.textAlign = isBoard ? "left" : "center";
+    context.textBaseline = "middle";
+    context.fillText(project.sign.join(" "), w * (isBoard ? 0.045 : 0.5), h * (isBoard ? 0.09 : 0.15), w * 0.91);
+
+    if (project.id === "technical-leadership") {
+      context.fillStyle = "#362e2d";
+      context.font = `700 ${w * 0.055}px sans-serif`;
+      leadershipColumns.forEach((column, index) => context.fillText(column, w * (0.07 + index * 0.32), h * 0.33));
+    }
+  }, anisotropy);
+  title.material.transparent = true;
+  title.material.depthWrite = false;
+  title.position.z = 0.003;
+  panel.add(title);
+  return title;
 }
 
 function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
@@ -264,6 +405,8 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   const ceiling = new THREE.MeshStandardMaterial({ color: 0x68717a, emissive: 0x48434a, emissiveIntensity: 0.5 });
   const ceilingLight = new THREE.MeshBasicMaterial({ color: 0xffe3bd, toneMapped: false });
   const coneMaterial = paint(0xf48242);
+  const floorTeal = paint(0x589c96);
+  const floorAmber = paint(0xbf9755);
   const coneGeometry = new THREE.CylinderGeometry(0.048, 0.23, 0.55, 12);
   const garage = new THREE.Group();
   garage.name = "cmr-garage";
@@ -316,15 +459,28 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   box(garage, fascia, [5.02, 1.62, 0.18], [-2.35, 3.79, 8.25]);
   box(garage, doorTrack, [1.08, 0.18, 0.56], [-0.28, 3.79, 8.02]);
 
-  const { screen: trajectoryScreen, title: monitorTitle } = trajectoryMonitor(signAnisotropy);
   const screens = {
-    "trajectory-optimization": trajectoryScreen,
+    "trajectory-optimization": trajectoryMonitor(signAnisotropy),
     localization: localizationMonitor(signAnisotropy),
+    slam: placeholderBoard("slam"),
+    "technical-leadership": placeholderBoard("leadership"),
   };
-  projectStations.forEach((project, index) => {
+  const titles = new Map<StationId, StationPanel>();
+  // Positions are measured from the entrance, with positive z to the visitor's right.
+  const stationLayout = {
+    "trajectory-optimization": { depth: 5, offset: 0.9, angle: -0.12 },
+    localization: { depth: 6.3, offset: -3.9, angle: 0.34 },
+    slam: { depth: 8.65, offset: 4.55, angle: -0.35 },
+    "technical-leadership": { depth: GARAGE_DEPTH - 0.79, offset: -1.8, angle: 0 },
+  };
+  projectStations.forEach((project) => {
+    const { depth, offset, angle } = stationLayout[project.id];
     const station = new THREE.Group();
+    const panel = screens[project.id];
+    titles.set(project.id, attachStationTitle(panel, project, signAnisotropy));
     station.name = project.id;
-    station.position.set(GARAGE_DEPTH - 0.95, 0, (index - (projectStations.length - 1) / 2) * 3.08);
+    station.position.set(depth, 0, offset);
+    station.rotation.y = angle;
     interior.add(station);
 
     box(station, fascia, [0.32, 0.12, 2.17], [-1.06, 3.82, 0]);
@@ -333,44 +489,50 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
     workLight.position.set(-1.06, 3.64, 0);
     station.add(workLight);
     if (project.id === "trajectory-optimization") {
-      box(station, doorTrack, [1.5, 1.05, 2.75], [-0.23, 0.55, 0]);
-      box(station, roof, [1.68, 0.14, 2.86], [-0.23, 1.12, 0]);
-      box(station, fascia, [0.22, 1.51, 2.75], [0.26, 1.98, 0]);
-      mountPanel(station, screens[project.id], 0.14, 1.98);
+      buildTrackModel(station);
+      for (const side of [-1, 1]) {
+        box(station, fascia, [0.45, 0.68, 0.26], [0.34, 0.46, side * 0.87]);
+      }
+      box(station, roof, [0.83, 0.13, 2.35], [0.13, 0.69, 0]);
+      box(station, fascia, [0.18, 1.21, 2.23], [0.25, 1.33, 0]);
+      const screen = mountPanel(station, panel, 0.15, 1.33);
+      screen.scale.setScalar(0.81);
     } else if (project.id === "localization") {
+      box(station, floorTeal, [0.065, 0.013, 2.75], [-1.58, 0.048, 0]);
+      for (const side of [-1, 1]) {
+        box(station, floorTeal, [1.8, 0.013, 0.065], [-0.71, 0.048, side * 1.35]);
+      }
       box(station, roof, [1.38, 0.11, 2.55], [-0.19, 1.12, 0]);
       box(station, wallBase, [0.96, 1.06, 0.66], [-0.19, 0.57, 0.86]);
       box(station, doorTrack, [1.04, 1.06, 0.11], [-0.19, 0.57, -0.95]);
       box(station, fascia, [0.16, 1.28, 2.63], [0.4, 2.2, 0]);
-      mountPanel(station, screens[project.id], 0.31, 2.2);
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.08, 10, 24), fascia);
-      wheel.rotation.y = Math.PI / 2;
-      wheel.position.set(-0.51, 1.52, -0.68);
-      station.add(wheel);
-      const testCone = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.17, 0.42, 12), coneMaterial);
-      testCone.position.set(-0.5, 1.39, 0.65);
-      station.add(testCone);
-      box(station, slat, [0.48, 0.1, 0.37], [-0.53, 1.23, 0.01]);
-    } else {
-      const isSlam = project.id === "slam";
-      const boardHeight = isSlam ? 2.06 : 2.24;
-      const board = placeholderBoard(project.sign.join(" "), isSlam ? "slam" : "leadership");
-      const boardY = isSlam ? 2.25 : 2.01;
-      board.scale.y = boardHeight / 2.21;
-      box(station, isSlam ? slat : raceRed, [0.13, boardHeight + 0.11, 2.64], [0.67, boardY, 0]);
-      mountPanel(station, board, 0.59, boardY);
-      if (isSlam) {
-        box(station, slat, [0.29, 0.08, 2.4], [0.53, 1.15, 0]);
-      } else {
-        for (const side of [-1, 1]) {
-          box(station, doorTrack, [0.12, 1.45, 0.12], [0.53, 0.78, side]);
-          box(station, doorTrack, [0.65, 0.07, 0.16], [0.39, 0.07, side]);
-        }
+      mountPanel(station, panel, 0.31, 2.2);
+      buildCalibrationBench(station, signAnisotropy);
+    } else if (project.id === "slam") {
+      panel.scale.y = 2.06 / 2.21;
+      box(station, slat, [0.13, 2.17, 2.64], [0.12, 2.33, 0]);
+      mountPanel(station, panel, 0.04, 2.33);
+      for (const side of [-1, 1]) {
+        box(station, doorTrack, [0.14, 1.45, 0.15], [0.12, 0.78, side * 1.02]);
+        box(station, doorTrack, [0.85, 0.07, 0.19], [0.04, 0.075, side * 1.02]);
       }
+      for (const [x, z] of [[-0.95, 0.84], [-1.64, 0.63], [-2.19, 0.34]]) {
+        const cone = new THREE.Mesh(coneGeometry, coneMaterial);
+        cone.scale.setScalar(0.58);
+        cone.position.set(x, 0.2, z);
+        station.add(cone);
+      }
+      box(station, floorAmber, [1.62, 0.01, 0.06], [-1.55, 0.05, 1.06]);
+    } else {
+      panel.scale.set(1.32, 0.83, 1);
+      box(station, raceRed, [0.12, 1.94, 3.45], [0.6, 2.45, 0]);
+      mountPanel(station, panel, 0.53, 2.45);
+      box(station, roof, [0.92, 0.12, 3.66], [0.27, 1.13, 0]);
+      box(station, wallBase, [0.75, 1, 3.38], [0.33, 0.54, 0]);
     }
   });
 
-  return { door, hotspots: [doorFace, blade], screens, monitorTitle };
+  return { door, hotspots: [doorFace, blade], screens, titles };
 }
 
 function buildBackdrop(scene: THREE.Scene) {
@@ -426,10 +588,42 @@ function buildCockpit(camera: THREE.PerspectiveCamera) {
   return cockpit;
 }
 
-type MonitorBounds = [left: number, top: number, width: number, height: number];
-export type ExhibitId = "trajectory-optimization" | "localization";
+type PanelProjection = { width: number; height: number; transform: string };
 
-export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (id: ExhibitId, bounds: MonitorBounds | null) => void) {
+function projectPanel(panel: StationPanel, camera: THREE.Camera, viewport: THREE.Vector2): PanelProjection | null {
+  const { width, height } = panel.geometry.parameters;
+  const toViewport = (x: number, y: number) => {
+    const p = new THREE.Vector4(x, y, 0, 1)
+      .applyMatrix4(panel.matrixWorld)
+      .applyMatrix4(camera.matrixWorldInverse)
+      .applyMatrix4(camera.projectionMatrix);
+    return p.set((p.x + p.w) * viewport.x / 2, (p.w - p.y) * viewport.y / 2, 0, p.w);
+  };
+  const origin = toViewport(-width / 2, height / 2);
+  const right = toViewport(width / 2, height / 2);
+  const bottom = toViewport(-width / 2, -height / 2);
+  if (Math.min(origin.w, right.w, bottom.w) <= 0) return null;
+
+  const originX = origin.x / origin.w;
+  const originY = origin.y / origin.w;
+  // Size the element in screen pixels before applying perspective so its text stays sharp.
+  const cssWidth = Math.hypot(right.x / right.w - originX, right.y / right.w - originY);
+  const cssHeight = Math.hypot(bottom.x / bottom.w - originX, bottom.y / bottom.w - originY);
+  if (cssWidth < 1 || cssHeight < 1) return null;
+
+  // Retain clip-space w so CSS uses the same perspective divide as the rendered panel.
+  const across = right.sub(origin).divideScalar(cssWidth * origin.w);
+  const down = bottom.sub(origin).divideScalar(cssHeight * origin.w);
+  const matrix = [
+    across.x, across.y, 0, across.w,
+    down.x, down.y, 0, down.w,
+    0, 0, 1, 0,
+    originX, originY, 0, 1,
+  ];
+  return { width: cssWidth, height: cssHeight, transform: `matrix3d(${matrix.join(",")})` };
+}
+
+export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection: (id: StationId, projection: PanelProjection | null) => void) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -446,11 +640,11 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const lookAt = new THREE.Vector3();
+  const viewport = new THREE.Vector2();
   scene.add(camera);
   buildRoad(scene);
   const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
-  const { door, hotspots, screens, monitorTitle } = buildGarage(scene, signAnisotropy);
-  const exhibitIds = Object.keys(screens) as ExhibitId[];
+  const { door, hotspots, screens, titles } = buildGarage(scene, signAnisotropy);
   buildBackdrop(scene);
   const cockpit = buildCockpit(camera);
 
@@ -460,19 +654,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
   let previous = 0;
   let garageProgress = 0;
   let garageOpen = false;
-  let monitorsInteractive = false;
-
-  function projectMonitorBounds(monitor: (typeof screens)[ExhibitId]): MonitorBounds | null {
-    const { width, height } = monitor.geometry.parameters;
-    const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => (
-      monitor.localToWorld(new THREE.Vector3(x * width / 2, y * height / 2, 0)).project(camera)
-    )));
-    const left = Math.max(0, Math.min(...corners.map(({ x }) => (1 + x) * 50)));
-    const right = Math.min(100, Math.max(...corners.map(({ x }) => (1 + x) * 50)));
-    const top = Math.max(0, Math.min(...corners.map(({ y }) => (1 - y) * 50)));
-    const bottom = Math.min(100, Math.max(...corners.map(({ y }) => (1 - y) * 50)));
-    return right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
-  }
+  let panelsProjected = false;
 
   function render() {
     const here = trackPoint(position, RACING_LINE_OFFSET);
@@ -486,9 +668,11 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
     if (garageProgress > 0) {
       turn = THREE.MathUtils.smootherstep(garageProgress, 0, 0.62);
       const approach = THREE.MathUtils.smootherstep(garageProgress, 0.23, 1);
-      const garageFov = Math.max(49, THREE.MathUtils.radToDeg(2 * Math.atan(0.67 / camera.aspect)));
-      const standOff = THREE.MathUtils.lerp(0.42, 2.05, THREE.MathUtils.smoothstep(camera.aspect, 0.55, 1.5));
-      camera.position.x = THREE.MathUtils.lerp(camera.position.x, GARAGE_FRONT - standOff, approach);
+      const wideView = THREE.MathUtils.smoothstep(camera.aspect, 0.58, 1.14);
+      const horizontalFraming = THREE.MathUtils.lerp(1.19, 0.67, wideView);
+      const garageFov = Math.max(49, THREE.MathUtils.radToDeg(2 * Math.atan(horizontalFraming / camera.aspect)));
+      const entranceOffset = THREE.MathUtils.lerp(1.66, -2.05, wideView);
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, GARAGE_FRONT + entranceOffset, approach);
       camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.16, approach);
       camera.position.z = THREE.MathUtils.lerp(camera.position.z, -cmrGarage.bay, approach);
       lookAt.x = THREE.MathUtils.lerp(lookAt.x, GARAGE_FRONT + 6.7, turn);
@@ -505,16 +689,19 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onMonitorBounds: (
     camera.lookAt(lookAt);
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    // The scene title follows the monitor and stays behind the garage door while it opens.
-    const monitorInteractive = garageProgress === 1 && garageOpen;
-    monitorTitle.visible = !monitorInteractive;
-    renderer.render(scene, camera);
-    if (monitorInteractive || monitorsInteractive) {
-      for (const id of exhibitIds) {
-        onMonitorBounds(id, monitorInteractive ? projectMonitorBounds(screens[id]) : null);
+    const garageSettled = garageProgress === 1 && garageOpen;
+    if (garageSettled || panelsProjected) {
+      scene.updateMatrixWorld();
+      renderer.getSize(viewport);
+      for (const [id, title] of titles) {
+        const projection = garageSettled ? projectPanel(screens[id], camera, viewport) : null;
+        onPanelProjection(id, projection);
+        // In-world titles remain visible through camera motion and respect scene occlusion.
+        title.visible = !projection;
       }
     }
-    monitorsInteractive = monitorInteractive;
+    panelsProjected = garageSettled;
+    renderer.render(scene, camera);
   }
 
   function animate(now: number) {

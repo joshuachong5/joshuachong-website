@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
 import { LocalizationStation } from "./localization-station";
-import { cmrGarage, isNearGarage, projectStations, TRACK_LENGTH, trackHeading } from "./track";
+import { cmrGarage, isNearGarage, leadershipColumns, projectStations, TRACK_LENGTH, trackHeading } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
 import type { createCircuitScene } from "./scene";
 import styles from "./circuit.module.css";
@@ -30,9 +30,8 @@ export function Circuit() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const garageAction = useRef<HTMLButtonElement>(null);
   const trajectoryDialog = useRef<HTMLDialogElement>(null);
-  const trajectoryMonitor = useRef<HTMLButtonElement>(null);
   const localizationDialog = useRef<HTMLDialogElement>(null);
-  const localizationMonitor = useRef<HTMLButtonElement>(null);
+  const stationPanels = useRef<Partial<Record<(typeof projectStations)[number]["id"], HTMLElement | null>>>({});
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
   const position = useRef(0);
   const garageView = useRef(false);
@@ -71,13 +70,13 @@ export function Circuit() {
     element.addEventListener("webglcontextlost", unavailable);
     import("./scene").then(({ createCircuitScene }) => {
       if (cancelled) return;
-      scene.current = createCircuitScene(element, (id, bounds) => {
-        const monitor = id === "localization" ? localizationMonitor.current : trajectoryMonitor.current;
-        if (!monitor) return;
-        monitor.hidden = !bounds;
-        if (!bounds) return;
-        const [left, top, width, height] = bounds;
-        Object.assign(monitor.style, { left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` });
+      scene.current = createCircuitScene(element, (id, projection) => {
+        const panel = stationPanels.current[id];
+        if (!panel) return;
+        panel.hidden = !projection;
+        if (!projection) return;
+        const { width, height, transform } = projection;
+        Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, transform });
       });
       scene.current.setPosition(position.current, true);
       if (garageView.current) scene.current.setGarage(true, true);
@@ -270,25 +269,40 @@ export function Circuit() {
 
         <CircuitMap distance={distance} atGarage={atGarage} onVisitGarage={visitGarage} />
 
-        {[
-          { title: "Trajectory Optimization", monitor: trajectoryMonitor, dialog: trajectoryDialog },
-          { title: "EKF Localization", monitor: localizationMonitor, dialog: localizationDialog },
-        ].map(({ title, monitor, dialog }) => (
-          <button
-            key={title}
-            ref={monitor}
-            type="button"
-            className={styles.exhibitMonitor}
-            hidden
-            aria-label={`View details for ${title}`}
-            aria-haspopup="dialog"
-            onClick={() => dialog.current?.showModal()}
-          >
-            {monitor === trajectoryMonitor && <span className={styles.monitorTitle} aria-hidden="true">{title}</span>}
-            <span className={styles.monitorExpand} aria-hidden="true" />
-            <span className={styles.monitorTooltip} aria-hidden="true">View details</span>
-          </button>
-        ))}
+        {projectStations.map(({ id, sign }) => {
+          const title = sign.join(" ");
+          const dialog = id === "localization" ? localizationDialog : trajectoryDialog;
+          const bindPanel = (element: HTMLElement | null) => { stationPanels.current[id] = element; };
+          if (id === "slam" || id === "technical-leadership") {
+            return (
+              <div key={id} ref={bindPanel} className={`${styles.stationPanel} ${styles.placeholderPanel}`} hidden aria-hidden="true">
+                <span className={styles.monitorTitle}>{title}</span>
+                {id === "technical-leadership" && (
+                  <div className={styles.leadershipColumns}>
+                    {leadershipColumns.map((column) => <span key={column}>{column}</span>)}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          return (
+            <button
+              key={id}
+              ref={bindPanel}
+              type="button"
+              className={`${styles.stationPanel} ${styles.exhibitMonitor}`}
+              data-station={id}
+              hidden
+              aria-label={`View details for ${title}`}
+              aria-haspopup="dialog"
+              onClick={() => dialog.current?.showModal()}
+            >
+              <span className={styles.monitorTitle} aria-hidden="true">{title}</span>
+              <span className={styles.monitorExpand} aria-hidden="true" />
+              <span className={styles.monitorTooltip} aria-hidden="true">View details</span>
+            </button>
+          );
+        })}
 
         {garageOpen && (
           <ul className="sr-only" aria-label="Garage project stations">
