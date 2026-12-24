@@ -1,0 +1,942 @@
+import * as THREE from "three";
+import silverstone from "@/data/silverstone-lines.json";
+import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
+import { cmrGarage, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint } from "./track";
+
+const GARAGE_FRONT = 10.75;
+const GARAGE_DEPTH = 11.1;
+const GARAGE_WIDTH = 15.6;
+
+function paint(color: number, roughness = 0.88) {
+  return new THREE.MeshStandardMaterial({ color, roughness });
+}
+
+function box(parent: THREE.Object3D, material: THREE.Material, size: number[], position: number[]) {
+  const [width, height, depth] = size;
+  const [x, y, z] = position;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function ribbon(parent: THREE.Object3D, material: THREE.Material, from: number, to: number, left: number, right: number, height: number) {
+  const sections = Math.ceil((to - from) / 1.8);
+  const vertices: number[] = [];
+  const triangles: number[] = [];
+
+  for (let section = 0; section <= sections; section += 1) {
+    const distance = from + (to - from) * section / sections;
+    for (const offset of [left, right]) {
+      const point = trackPoint(distance, offset);
+      vertices.push(point.x, height, -point.y);
+    }
+    if (section === sections) break;
+    const start = section * 2;
+    triangles.push(start, start + 1, start + 2, start + 1, start + 3, start + 2);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(triangles);
+  geometry.computeVertexNormals();
+  parent.add(new THREE.Mesh(geometry, material));
+}
+
+function buildRoad(scene: THREE.Scene) {
+  const end = TRACK_LENGTH + 28;
+  const asphalt = paint(0x383f48);
+  const apron = paint(0x696e6c);
+  const concrete = paint(0xd9d4be);
+  const white = paint(0xefeee2);
+  const red = paint(0xa43e42);
+  const guide = new THREE.MeshBasicMaterial({ color: 0x2589ed });
+  const guideEdge = new THREE.MeshBasicMaterial({ color: 0x205a9d });
+
+  box(scene, paint(0x707769), [700, 0.2, 700], [0, -0.13, -90]);
+  ribbon(scene, apron, -20, end, -7.4, 9.7, 0);
+  ribbon(scene, asphalt, -20, end, -TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.014);
+  ribbon(scene, white, -20, end, -5.22, -5.11, 0.024);
+  ribbon(scene, white, -20, end, 5.11, 5.22, 0.024);
+  ribbon(scene, guideEdge, -20, end, RACING_LINE_OFFSET - 0.235, RACING_LINE_OFFSET + 0.235, 0.027);
+  ribbon(scene, guide, -20, end, RACING_LINE_OFFSET - 0.145, RACING_LINE_OFFSET + 0.145, 0.029);
+  box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -cmrGarage.bay]);
+
+  for (let distance = 3; distance < 104; distance += 5) {
+    ribbon(scene, white, distance, distance + 2.4, 6.44, 6.53, 0.038);
+  }
+
+  for (let distance = 96; distance < end; distance += 2.3) {
+    const material = Math.round((distance - 96) / 2.3) % 2 === 0 ? red : white;
+    ribbon(scene, material, distance, distance + 2.3, 5.24, 5.88, 0.04);
+  }
+
+  for (let row = 0; row < 2; row += 1) {
+    for (let column = 0; column < 12; column += 1) {
+      if ((row + column) % 2 === 0) {
+        ribbon(scene, white, 9 + row * 0.44, 9 + (row + 1) * 0.44, -5.1 + column * 0.85, -4.25 + column * 0.85, 0.034);
+      }
+    }
+  }
+
+  const rail = paint(0x9a9fa0);
+  const posts = paint(0x565e62);
+  box(scene, rail, [0.18, 0.26, 114], [-7.2, 0.63, -40]);
+  box(scene, rail, [0.18, 0.095, 114], [-7.2, 0.37, -40]);
+  for (let distance = -15; distance < 98; distance += 5) {
+    box(scene, posts, [0.14, 0.8, 0.14], [-7.3, 0.38, -distance]);
+  }
+}
+
+function canvasPanel(width: number, height: number, draw: (context: CanvasRenderingContext2D, width: number, height: number) => void, anisotropy = 1) {
+  const canvas = document.createElement("canvas");
+  canvas.height = 320;
+  canvas.width = Math.min(4096, Math.round(canvas.height * width / height));
+  const context = canvas.getContext("2d");
+  const material = new THREE.MeshBasicMaterial({ color: 0x18252e, toneMapped: false });
+
+  if (context) {
+    draw(context, canvas.width, canvas.height);
+    material.color.set(0xffffff);
+    material.map = new THREE.CanvasTexture(canvas);
+    material.map.colorSpace = THREE.SRGBColorSpace;
+    material.map.anisotropy = anisotropy;
+  }
+
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+}
+
+function signPanel(lines: readonly string[], width: number, height: number, { trimColor = "#f4b962", fontSize = 108, anisotropy = 1 } = {}) {
+  return canvasPanel(width, height, (context, panelWidth, panelHeight) => {
+    context.fillStyle = "#18252e";
+    context.fillRect(0, 0, panelWidth, panelHeight);
+    context.fillStyle = trimColor;
+    context.fillRect(0, 0, panelWidth, 12);
+    context.fillStyle = "#f6f3ea";
+    context.font = `700 ${fontSize}px sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    lines.forEach((line, row) => {
+      const y = 164 + (row - (lines.length - 1) / 2) * 112;
+      context.fillText(line, panelWidth / 2, y, panelWidth - 40);
+    });
+  }, anisotropy);
+}
+
+function mountPanel<T extends THREE.Mesh>(parent: THREE.Group, panel: T, x: number, y: number): T {
+  panel.position.set(x, y, 0);
+  panel.rotation.y = -Math.PI / 2;
+  parent.add(panel);
+  return panel;
+}
+
+function trajectoryMonitor(anisotropy: number) {
+  return canvasPanel(2.63, 1.39, (context, width, height) => {
+    context.fillStyle = "#10232e";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#70bcff";
+    context.fillRect(0, 0, width, 10);
+
+    const lines = [
+      { points: silverstone.centerline, color: "#9caeb9", dash: [5, 6] },
+      { points: silverstone.minimumCurvature, color: "#70bcff", dash: [] },
+    ];
+    for (const { points, color, dash } of lines) {
+      context.beginPath();
+      points.forEach(([x, y], index) => {
+        const plotX = width / 2 + (x - 42) * 3.85;
+        const plotY = 302 - y * 3.85;
+        if (index === 0) context.moveTo(plotX, plotY);
+        else context.lineTo(plotX, plotY);
+      });
+      context.closePath();
+      context.strokeStyle = color;
+      context.lineWidth = 3;
+      context.setLineDash(dash);
+      context.stroke();
+    }
+  }, anisotropy);
+}
+
+function buildTrackModel(parent: THREE.Group) {
+  const model = new THREE.Group();
+  model.position.set(-1.03, 0, -0.53);
+  model.scale.setScalar(0.92);
+  parent.add(model);
+
+  box(model, paint(0x283841), [2.42, 0.17, 3.64], [0, 0.125, 0]);
+  box(model, paint(0x687e74), [2.34, 0.06, 3.56], [0, 0.23, 0]);
+
+  const planPoint = ([x, y]: number[]) => new THREE.Vector2((y - 29) * 0.043, (42 - x) * 0.043);
+  const outline = new THREE.Shape(silverstone.left.map(planPoint));
+  outline.holes.push(new THREE.Path(silverstone.right.map(planPoint)));
+  const asphalt = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outline, { depth: 0.055, bevelEnabled: false, steps: 1 }),
+    paint(0x313a41),
+  );
+  asphalt.rotation.x = -Math.PI / 2;
+  asphalt.position.y = 0.26;
+  model.add(asphalt);
+
+  const racingLine = new THREE.CatmullRomCurve3(silverstone.minimumCurvature.map((point) => {
+    const { x, y } = planPoint(point);
+    return new THREE.Vector3(x, 0.33, -y);
+  }), true);
+  model.add(new THREE.Mesh(
+    new THREE.TubeGeometry(racingLine, 160, 0.019, 6, true),
+    new THREE.MeshBasicMaterial({ color: 0x70bcff, toneMapped: false }),
+  ));
+
+  const coneGeometry = new THREE.CylinderGeometry(0.009, 0.027, 0.08, 8);
+  for (const [boundary, material] of [
+    [silverstone.left, paint(0x79baf2)], [silverstone.right, paint(0xf4ad55)],
+  ] as const) {
+    boundary.slice(0, -1).forEach((point, index) => {
+      if (index % 3 !== 0) return;
+      const { x, y } = planPoint(point);
+      const cone = new THREE.Mesh(coneGeometry, material);
+      cone.position.set(x, 0.35, -y);
+      model.add(cone);
+    });
+  }
+}
+
+const calibration = {
+  width: 2.28,
+  depth: 1.12,
+  car: { across: -0.52, forward: -0.1, heading: -0.91 },
+  cone: { across: 0.66, forward: 0.17 },
+  carColor: "#72dfd0",
+  coneColor: "#f3bd72",
+};
+
+function drawCalibrationMat(context: CanvasRenderingContext2D) {
+  const { width, depth, car, cone } = calibration;
+  context.fillStyle = "#213f49";
+  context.fillRect(-width / 2, -depth / 2, width, depth);
+  context.strokeStyle = "#526f77";
+  context.lineWidth = 0.008;
+  context.beginPath();
+  for (let column = -5; column <= 5; column += 1) {
+    context.moveTo(column * 0.2, -0.5);
+    context.lineTo(column * 0.2, 0.5);
+  }
+  for (let row = -2; row <= 2; row += 1) {
+    context.moveTo(-1.07, row * 0.2);
+    context.lineTo(1.07, row * 0.2);
+  }
+  context.stroke();
+  context.strokeStyle = "#89acb1";
+  context.strokeRect(-1.07, -0.5, 2.14, 1);
+
+  context.beginPath();
+  context.setLineDash([0.055, 0.038]);
+  context.moveTo(car.across, -car.forward);
+  context.lineTo(cone.across, -cone.forward);
+  context.stroke();
+  context.setLineDash([]);
+  context.strokeStyle = calibration.coneColor;
+  context.lineWidth = 0.014;
+  context.beginPath();
+  context.arc(cone.across, -cone.forward, 0.19, 0, Math.PI * 2);
+  context.stroke();
+}
+
+function localizationMonitor(anisotropy: number) {
+  return canvasPanel(2.53, 1.18, (context, width, height) => {
+    context.fillStyle = "#10232e";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = calibration.carColor;
+    context.fillRect(0, 0, width, 10);
+
+    const { car, cone } = calibration;
+    const scale = Math.min(width * 0.78 / calibration.width, height * 0.66 / calibration.depth);
+    context.save();
+    context.translate(width / 2, height * 0.62);
+    context.scale(scale, scale);
+    drawCalibrationMat(context);
+
+    context.save();
+    context.translate(car.across, -car.forward);
+    context.rotate(-(Math.PI / 2 + car.heading));
+    context.fillStyle = "#121a23";
+    for (const across of [-0.14, 0.14]) {
+      context.fillRect(-0.23, across - 0.047, 0.13, 0.094);
+      context.fillRect(0.12, across - 0.047, 0.13, 0.094);
+    }
+    context.fillStyle = calibration.carColor;
+    context.fillRect(-0.23, -0.085, 0.48, 0.17);
+    context.fillRect(0.23, -0.18, 0.07, 0.36);
+    context.fillRect(-0.27, -0.14, 0.07, 0.28);
+    context.fillStyle = "#233541";
+    context.fillRect(-0.105, -0.058, 0.16, 0.116);
+    context.restore();
+
+    context.fillStyle = "#121a23";
+    context.fillRect(cone.across - 0.12, -cone.forward - 0.12, 0.24, 0.24);
+    context.fillStyle = calibration.coneColor;
+    context.beginPath();
+    context.arc(cone.across, -cone.forward, 0.1, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }, anisotropy);
+}
+
+function buildCalibrationBench(station: THREE.Group, anisotropy: number) {
+  const frame = paint(0x283941);
+  const mat = new THREE.Group();
+  mat.position.set(-0.22, 1.3, 0);
+  mat.rotation.z = 0.17;
+  station.add(mat);
+  box(station, frame, [0.2, 0.16, 2.12], [0.18, 1.255, 0]);
+  box(station, frame, [0.18, 0.05, 2.12], [-0.65, 1.2, 0]);
+  box(mat, frame, [calibration.depth, 0.06, calibration.width], [0, 0, 0]);
+  const surface = canvasPanel(calibration.width, calibration.depth, (context, width, height) => {
+    context.translate(width / 2, height / 2);
+    context.scale(width / calibration.width, height / calibration.depth);
+    drawCalibrationMat(context);
+  }, anisotropy);
+  surface.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  surface.position.y = 0.032;
+  mat.add(surface);
+
+  const { car, cone } = calibration;
+  const miniature = new THREE.Group();
+  miniature.position.set(car.forward, 0.034, car.across);
+  miniature.rotation.y = car.heading;
+  mat.add(miniature);
+  const body = paint(new THREE.Color(calibration.carColor).getHex(), 0.5);
+  const tires = paint(0x171d24);
+  box(miniature, body, [0.48, 0.09, 0.17], [0.01, 0.078, 0]);
+  box(miniature, body, [0.07, 0.034, 0.36], [0.265, 0.063, 0]);
+  box(miniature, body, [0.07, 0.034, 0.28], [-0.235, 0.126, 0]);
+  box(miniature, frame, [0.16, 0.032, 0.116], [-0.025, 0.132, 0]);
+  const wheelGeometry = new THREE.CylinderGeometry(0.065, 0.065, 0.092, 12);
+  for (const x of [-0.165, 0.185]) {
+    for (const z of [-0.14, 0.14]) {
+      const wheel = new THREE.Mesh(wheelGeometry, tires);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(x, 0.065, z);
+      miniature.add(wheel);
+    }
+  }
+
+  box(mat, tires, [0.24, 0.027, 0.24], [cone.forward, 0.046, cone.across]);
+  const marker = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.10, 0.24, 12),
+    paint(new THREE.Color(calibration.coneColor).getHex()),
+  );
+  marker.position.set(cone.forward, 0.1795, cone.across);
+  mat.add(marker);
+}
+
+function buildSlamEquipment(station: THREE.Group, coneGeometry: THREE.CylinderGeometry, coneMaterial: THREE.Material) {
+  const rubber = paint(0x252e33);
+  const hardware = paint(0x929e9d, 0.48);
+
+  const stack = new THREE.Group();
+  stack.position.set(-2.08, 0.04, 0.72);
+  station.add(stack);
+  for (const height of [0.04, 0.13, 0.22]) {
+    box(stack, rubber, [0.46, 0.055, 0.46], [0, height, 0]);
+    const cone = new THREE.Mesh(coneGeometry, coneMaterial);
+    cone.scale.setScalar(0.8);
+    cone.position.y = height + 0.235;
+    stack.add(cone);
+  }
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.105, 0.06, 12), paint(0xefe1c8));
+  collar.position.y = 0.52;
+  stack.add(collar);
+
+  const equipmentCase = new THREE.Group();
+  equipmentCase.position.set(-1.36, 0.04, -0.37);
+  equipmentCase.rotation.y = -0.12;
+  station.add(equipmentCase);
+  const shell = paint(0x3a4e58);
+  box(equipmentCase, shell, [0.85, 0.39, 1.13], [0, 0.225, 0]);
+  box(equipmentCase, rubber, [0.89, 0.045, 1.17], [0, 0.42, 0]);
+  box(equipmentCase, shell, [0.91, 0.12, 1.19], [0, 0.485, 0]);
+  for (const side of [-1, 1]) {
+    box(equipmentCase, rubber, [0.53, 0.06, 0.15], [0, 0.03, side * 0.4]);
+    box(equipmentCase, hardware, [0.035, 0.14, 0.1], [-0.46, 0.415, side * 0.41]);
+    box(equipmentCase, rubber, [0.10, 0.065, 0.065], [-0.47, 0.29, side * 0.16]);
+  }
+  box(equipmentCase, rubber, [0.065, 0.065, 0.34], [-0.53, 0.29, 0]);
+
+  const rig = new THREE.Group();
+  rig.position.set(-1.29, 0.04, 1.51);
+  station.add(rig);
+  const hub = new THREE.Vector3(0, 0.82, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const spread = 0.39;
+  const legGeometry = new THREE.CylinderGeometry(0.035, 0.043, Math.hypot(spread, hub.y - 0.04), 8);
+  for (const angle of [Math.PI, Math.PI / 3, -Math.PI / 3]) {
+    const foot = new THREE.Vector3(Math.cos(angle) * spread, 0.04, Math.sin(angle) * spread);
+    const leg = new THREE.Mesh(legGeometry, hardware);
+    leg.position.copy(foot).lerp(hub, 0.5);
+    leg.quaternion.setFromUnitVectors(up, hub.clone().sub(foot).normalize());
+    rig.add(leg);
+    box(rig, rubber, [0.11, 0.055, 0.105], [foot.x, 0.028, foot.z]);
+  }
+  box(rig, rubber, [0.19, 0.18, 0.19], [0, 0.86, 0]);
+  box(rig, hardware, [0.36, 0.055, 0.38], [0, 0.97, 0]);
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.22, 16), rubber);
+  housing.position.y = 1.1;
+  rig.add(housing);
+  const window = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19, 0.19, 0.073, 16),
+    paint(0x365e6d, 0.32),
+  );
+  window.position.y = 1.12;
+  rig.add(window);
+  box(rig, paint(0x76cbbf), [0.013, 0.025, 0.055], [-0.18, 1.04, 0]);
+}
+
+function slamBoard(anisotropy: number) {
+  return canvasPanel(2.53, 2.21, (context, width, height) => {
+    context.fillStyle = "#10232e";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = slamColors.observation;
+    context.fillRect(0, 0, width, 8);
+
+    const scale = width * 0.94 / slamPlotWidth;
+    context.translate(width * 0.03, height * 0.22);
+    context.scale(scale, scale);
+    context.fillStyle = "#172b37";
+    context.fillRect(0, 0, slamPlotWidth, slamPlotHeight);
+    context.beginPath();
+    context.rect(0, 0, slamPlotWidth, slamPlotHeight);
+    context.clip();
+    drawSlamDemo(context, "observe", { showLabels: false });
+  }, anisotropy);
+}
+
+function leadershipBoard() {
+  return canvasPanel(2.53, 2.21, (context, width, height) => {
+    context.scale(width / 400, height / 320);
+    context.fillStyle = "#e5e1d5";
+    context.fillRect(0, 0, 400, 320);
+    context.fillStyle = "#773f43";
+    context.fillRect(0, 0, 400, 57);
+
+    leadershipColumns.forEach(({ accent }, index) => {
+      const x = 16 + index * 128;
+      context.fillStyle = "#cecac0";
+      context.fillRect(x, 81, 112, 211);
+      context.fillStyle = accent;
+      context.fillRect(x + 12, 132, 88, 120);
+    });
+  });
+}
+
+function buildLeadershipBench(station: THREE.Group) {
+  const casing = paint(0x35434d, 0.46);
+  const trim = paint(0x263037);
+  const keys = paint(0x171f26);
+
+  const laptop = new THREE.Group();
+  laptop.position.set(0.14, 1.19, -0.73);
+  laptop.rotation.y = 0.21;
+  station.add(laptop);
+  box(laptop, casing, [0.52, 0.055, 0.78], [0, 0.03, 0]);
+  box(laptop, keys, [0.23, 0.01, 0.61], [0.045, 0.062, 0]);
+  box(laptop, trim, [0.13, 0.008, 0.22], [-0.16, 0.06, 0]);
+
+  const lid = new THREE.Group();
+  lid.position.set(0.24, 0.054, 0);
+  lid.rotation.z = 0.35;
+  laptop.add(lid);
+  box(lid, casing, [0.048, 0.44, 0.78], [0, 0.22, 0]);
+  const display = canvasPanel(0.72, 0.38, (context, width, height) => {
+    context.fillStyle = "#172b3a";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#405b6c";
+    context.fillRect(width * 0.06, height * 0.12, width * 0.18, height * 0.76);
+    for (const [row, length] of [0.55, 0.36, 0.48].entries()) {
+      context.fillStyle = row === 0 ? "#83bdcd" : "#668496";
+      context.fillRect(width * 0.31, height * (0.22 + row * 0.2), width * length, height * 0.065);
+    }
+  });
+  mountPanel(lid, display, -0.025, 0.22);
+
+  const tray = new THREE.Group();
+  tray.position.set(0.16, 1.233, 0.58);
+  tray.rotation.y = -0.12;
+  tray.rotation.z = 0.22;
+  station.add(tray);
+  box(station, trim, [0.11, 0.08, 0.66], [0.28, 1.23, 0.58]);
+  box(tray, trim, [0.38, 0.036, 0.76], [0, 0.018, 0]);
+  for (const side of [-1, 1]) {
+    box(tray, casing, [0.38, 0.055, 0.036], [0, 0.044, side * 0.36]);
+    box(tray, casing, [0.03, 0.055, 0.69], [side * 0.17, 0.044, 0]);
+  }
+  leadershipColumns.forEach(({ accent }, index) => {
+    const height = 0.037 + index * 0.016;
+    const stack = box(tray, paint(new THREE.Color(accent).getHex()), [0.24, height, 0.17], [0, 0.036 + height / 2, (index - 1) * 0.22]);
+    stack.rotation.y = (index - 1) * 0.13;
+  });
+
+  const stool = new THREE.Group();
+  stool.position.set(-0.46, 0.04, -1.43);
+  stool.rotation.y = Math.atan2(stool.position.z - laptop.position.z, laptop.position.x - stool.position.x);
+  station.add(stool);
+
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.053, 0.46, 10), casing);
+  post.position.y = 0.34;
+  stool.add(post);
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.255, 0.095, 16), paint(0x704345));
+  seat.scale.z = 0.86;
+  seat.position.y = 0.6;
+  stool.add(seat);
+
+  const casterWheel = new THREE.CylinderGeometry(0.046, 0.046, 0.04, 10);
+  for (let spoke = 0; spoke < 5; spoke += 1) {
+    const caster = new THREE.Group();
+    caster.rotation.y = spoke * Math.PI * 2 / 5;
+    stool.add(caster);
+    box(caster, trim, [0.28, 0.045, 0.044], [0.137, 0.112, 0]);
+    box(caster, casing, [0.055, 0.05, 0.053], [0.267, 0.084, 0]);
+    const wheel = new THREE.Mesh(casterWheel, keys);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(0.278, 0.046, 0);
+    caster.add(wheel);
+  }
+}
+
+type StationId = (typeof projectStations)[number]["id"];
+type StationPanel = ReturnType<typeof canvasPanel>;
+
+function attachStationTitle(panel: StationPanel, project: (typeof projectStations)[number], anisotropy: number) {
+  const { width, height } = panel.geometry.parameters;
+  const isBoard = project.id === "slam" || project.id === "technical-leadership";
+  const title = canvasPanel(width, height, (context, w, h) => {
+    context.fillStyle = "#eef7fe";
+    context.font = `750 ${w * 0.079}px sans-serif`;
+    context.textAlign = isBoard ? "left" : "center";
+    context.textBaseline = "middle";
+    context.fillText(project.sign.join(" "), w * (isBoard ? 0.045 : 0.5), h * (isBoard ? 0.09 : 0.15), w * 0.91);
+
+    if (project.id === "technical-leadership") {
+      context.fillStyle = "#362e2d";
+      leadershipColumns.forEach(({ label, card }, index) => {
+        const left = w * (0.07 + index * 0.32);
+        context.textAlign = "left";
+        context.font = `700 ${w * 0.05}px sans-serif`;
+        context.fillText(label, left, h * 0.33);
+        context.textAlign = "center";
+        context.font = `700 ${w * 0.041}px sans-serif`;
+        card.forEach((line, row) => context.fillText(line, left + w * 0.11, h * (0.6 + (row - 0.5) * 0.055)));
+      });
+    }
+  }, anisotropy);
+  title.material.transparent = true;
+  title.material.depthWrite = false;
+  title.position.z = 0.003;
+  panel.add(title);
+  return title;
+}
+
+function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
+  const wall = paint(0xaab2b1);
+  const roof = paint(0x434e58);
+  const columns = paint(0xd8dace);
+  const fascia = paint(0x242d35);
+  const raceRed = paint(0xb7333e);
+  const doorPaint = paint(0x313a42, 0.57);
+  const slat = paint(0x46535d, 0.52);
+  const doorTrack = paint(0x303840);
+  const amber = new THREE.MeshBasicMaterial({ color: 0xf7b957 });
+  const concrete = paint(0x858981);
+  const innerWall = paint(0x9aa4aa);
+  const wallBase = paint(0x505c63);
+  const ceiling = new THREE.MeshStandardMaterial({ color: 0x68717a, emissive: 0x48434a, emissiveIntensity: 0.5 });
+  const ceilingLight = new THREE.MeshBasicMaterial({ color: 0xffe3bd, toneMapped: false });
+  const coneMaterial = paint(0xf48242);
+  const floorTeal = paint(0x589c96);
+  const coneGeometry = new THREE.CylinderGeometry(0.048, 0.23, 0.55, 12);
+  const garage = new THREE.Group();
+  garage.name = "cmr-garage";
+  garage.position.set(GARAGE_FRONT, 0.14, -cmrGarage.bay);
+  scene.add(garage);
+
+  const interior = new THREE.Group();
+  interior.name = "interior";
+  garage.add(interior);
+  box(garage, roof, [12.9, 0.27, GARAGE_WIDTH + 0.8], [5.4, 4.59, 0]);
+  box(garage, fascia, [0.65, 1.16, GARAGE_WIDTH + 0.48], [-0.66, 4.03, 0]);
+  box(garage, raceRed, [0.08, 0.085, GARAGE_WIDTH + 0.48], [-1.02, 3.49, 0]);
+  box(interior, concrete, [GARAGE_DEPTH + 0.2, 0.08, GARAGE_WIDTH], [GARAGE_DEPTH / 2, 0, 0]);
+  box(interior, innerWall, [0.25, 4.05, GARAGE_WIDTH], [GARAGE_DEPTH, 2.02, 0]);
+  box(interior, wallBase, [0.025, 0.55, 12.8], [GARAGE_DEPTH - 0.14, 0.31, 0]);
+  box(interior, ceiling, [GARAGE_DEPTH, 0.16, 13.13], [GARAGE_DEPTH / 2, 3.99, 0]);
+  for (const side of [-1, 1]) {
+    box(garage, wall, [GARAGE_DEPTH, 4.05, 1.45], [GARAGE_DEPTH / 2, 2.02, side * 7.075]);
+    box(garage, fascia, [GARAGE_DEPTH + 0.78, 0.56, 0.19], [5.24, 4.27, side * 7.8]);
+    box(garage, raceRed, [GARAGE_DEPTH + 1.42, 0.085, 0.08], [5.27, 3.49, side * 7.84]);
+    box(interior, wallBase, [GARAGE_DEPTH, 0.55, 0.025], [GARAGE_DEPTH / 2, 0.31, side * 6.34]);
+    box(garage, wall, [0.64, 4.15, 1.55], [0.36, 2.05, side * 7.025]);
+    box(garage, columns, [2.2, 3.43, 0.42], [0.47, 1.7, side * 6.4]);
+    box(garage, doorTrack, [0.22, 3.31, 0.13], [1.37, 1.69, side * 6.22]);
+    box(garage, amber, [0.09, 0.72, 0.095], [-0.66, 0.84, side * 6.4]);
+
+    const cone = new THREE.Mesh(coneGeometry, coneMaterial);
+    cone.position.set(-3.15, 0.27, side * 6.5);
+    garage.add(cone);
+  }
+  box(garage, doorTrack, [2.02, 0.19, 12.84], [0.42, 3.43, 0]);
+  box(garage, doorTrack, [0.15, 0.024, 12.56], [1.32, 0.046, 0]);
+
+  const door = new THREE.Group();
+  door.position.set(1.36, 3.3, 0);
+  garage.add(door);
+  const doorFace = box(door, doorPaint, [0.14, 3.23, 12.46], [0.11, -1.61, 0]);
+  for (let row = 0; row < 13; row += 1) {
+    box(door, slat, [0.055, 0.072, 12.3], [0.026, -3 + row * 0.238, 0]);
+  }
+  box(door, doorTrack, [0.14, 0.11, 12.44], [0.068, -3.14, 0]);
+
+  const blade = signPanel(["Carnegie Mellon", "Racing"], 4.9, 1.5, {
+    trimColor: "#b7333e",
+    fontSize: 132,
+    anisotropy: signAnisotropy,
+  });
+  blade.position.set(-2.35, 3.79, 8.37);
+  garage.add(blade);
+  box(garage, fascia, [5.02, 1.62, 0.18], [-2.35, 3.79, 8.25]);
+  box(garage, doorTrack, [1.08, 0.18, 0.56], [-0.28, 3.79, 8.02]);
+
+  const screens = {
+    "trajectory-optimization": trajectoryMonitor(signAnisotropy),
+    localization: localizationMonitor(signAnisotropy),
+    slam: slamBoard(signAnisotropy),
+    "technical-leadership": leadershipBoard(),
+  };
+  const titles = new Map<StationId, StationPanel>();
+  // Positions are measured from the entrance, with positive z to the visitor's right.
+  const stationLayout = {
+    "trajectory-optimization": { depth: 5, offset: 0.9, angle: -0.12 },
+    localization: { depth: 6.3, offset: -3.9, angle: 0.34 },
+    slam: { depth: 8.65, offset: 4.55, angle: -0.35 },
+    "technical-leadership": { depth: GARAGE_DEPTH - 0.79, offset: -1.8, angle: 0 },
+  };
+  projectStations.forEach((project) => {
+    const { depth, offset, angle } = stationLayout[project.id];
+    const station = new THREE.Group();
+    const panel = screens[project.id];
+    titles.set(project.id, attachStationTitle(panel, project, signAnisotropy));
+    station.name = project.id;
+    station.position.set(depth, 0, offset);
+    station.rotation.y = angle;
+    interior.add(station);
+
+    const lightOffset = project.id === "technical-leadership" ? 0.23 : 0;
+    box(station, fascia, [0.32, 0.12, 2.17], [-1.06, 3.82, lightOffset]);
+    box(station, ceilingLight, [0.22, 0.055, 2.01], [-1.06, 3.746, lightOffset]);
+    const workLight = new THREE.PointLight(0xffce99, 20, 5.8);
+    workLight.position.set(-1.06, 3.64, lightOffset);
+    station.add(workLight);
+    if (project.id === "trajectory-optimization") {
+      buildTrackModel(station);
+      for (const side of [-1, 1]) {
+        box(station, fascia, [0.45, 0.68, 0.26], [0.34, 0.46, side * 0.87]);
+      }
+      box(station, roof, [0.83, 0.13, 2.35], [0.13, 0.69, 0]);
+      box(station, fascia, [0.18, 1.21, 2.23], [0.25, 1.33, 0]);
+      const screen = mountPanel(station, panel, 0.15, 1.33);
+      screen.scale.setScalar(0.81);
+    } else if (project.id === "localization") {
+      box(station, floorTeal, [0.065, 0.013, 2.75], [-1.58, 0.048, 0]);
+      for (const side of [-1, 1]) {
+        box(station, floorTeal, [1.8, 0.013, 0.065], [-0.71, 0.048, side * 1.35]);
+      }
+      box(station, roof, [1.38, 0.11, 2.55], [-0.19, 1.12, 0]);
+      box(station, wallBase, [0.96, 1.06, 0.66], [-0.19, 0.57, 0.86]);
+      box(station, doorTrack, [1.04, 1.06, 0.11], [-0.19, 0.57, -0.95]);
+      box(station, fascia, [0.16, 1.28, 2.63], [0.4, 2.2, 0]);
+      mountPanel(station, panel, 0.31, 2.2);
+      buildCalibrationBench(station, signAnisotropy);
+    } else if (project.id === "slam") {
+      panel.scale.y = 2.06 / 2.21;
+      box(station, slat, [0.13, 2.17, 2.64], [0.12, 2.33, 0]);
+      mountPanel(station, panel, 0.04, 2.33);
+      for (const side of [-1, 1]) {
+        box(station, doorTrack, [0.14, 1.45, 0.15], [0.12, 0.78, side * 1.02]);
+        box(station, doorTrack, [0.85, 0.07, 0.19], [0.04, 0.075, side * 1.02]);
+      }
+      buildSlamEquipment(station, coneGeometry, coneMaterial);
+    } else {
+      const boardY = 2.81;
+      panel.scale.set(1.32, 0.83, 1);
+      box(station, raceRed, [0.12, 1.94, 3.45], [0.6, boardY, 0]);
+      mountPanel(station, panel, 0.53, boardY);
+      box(station, roof, [0.92, 0.12, 3.66], [0.27, 1.13, 0]);
+      box(station, wallBase, [0.75, 1, 3.38], [0.33, 0.54, 0]);
+      for (const offset of [-0.82, 0.82]) {
+        for (const height of [0.26, 0.55, 0.84]) {
+          box(station, slat, [0.05, 0.25, 1.56], [-0.067, height, offset]);
+          box(station, fascia, [0.065, 0.047, 0.34], [-0.119, height + 0.035, offset]);
+        }
+      }
+      buildLeadershipBench(station);
+    }
+  });
+
+  return { door, hotspots: [doorFace, blade], screens, titles };
+}
+
+function buildBackdrop(scene: THREE.Scene) {
+  const ridge = paint(0x788984);
+  ridge.flatShading = true;
+  for (const [x, z, width, height, depth] of [
+    [-170, -173, 74, 31, 48], [-106, -199, 79, 24, 55], [-35, -237, 75, 32, 56],
+    [40, -248, 81, 27, 57], [121, -258, 73, 34, 57], [208, -272, 84, 38, 62], [261, -229, 63, 30, 48],
+  ]) {
+    const hill = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), ridge);
+    hill.position.set(x, 0, z);
+    hill.scale.set(width, height, depth);
+    scene.add(hill);
+  }
+}
+
+function buildCockpit(camera: THREE.PerspectiveCamera) {
+  const cockpit = new THREE.Group();
+  cockpit.position.y = -0.14;
+  camera.add(cockpit);
+  const carbon = paint(0x141c26, 0.68);
+  const rubber = paint(0x16191d);
+  const livery = paint(0xdee5e4, 0.38);
+  const stripe = paint(0x195389, 0.55);
+  const hubs = paint(0x333f4d, 0.4);
+
+  const noseProfile = new THREE.Shape();
+  noseProfile.moveTo(-0.51, -0.67);
+  noseProfile.lineTo(-0.2, 1.33);
+  noseProfile.lineTo(0.2, 1.33);
+  noseProfile.lineTo(0.51, -0.67);
+  noseProfile.closePath();
+  const nose = new THREE.Mesh(new THREE.ExtrudeGeometry(noseProfile, { depth: 0.08, bevelSize: 0.035, bevelThickness: 0.05, bevelSegments: 1, steps: 1 }), livery);
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.set(0, -0.94, -1.61);
+  cockpit.add(nose);
+  box(cockpit, stripe, [0.14, 0.026, 1.8], [0, -0.778, -1.86]);
+  box(cockpit, carbon, [1.85, 0.11, 0.33], [0, -1.05, -2.75]);
+
+  for (const direction of [-1, 1]) {
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.29, 28), rubber);
+    tire.rotation.z = Math.PI / 2;
+    tire.position.set(direction * 1.05, -0.86, -2.07);
+    cockpit.add(tire);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 16), hubs);
+    hub.rotation.z = Math.PI / 2;
+    hub.position.copy(tire.position);
+    cockpit.add(hub);
+    const arm = box(cockpit, carbon, [0.85, 0.071, 0.062], [direction * 0.6, -0.92, -1.76]);
+    arm.rotation.y = direction * 0.42;
+  }
+
+  return cockpit;
+}
+
+type PanelProjection = { width: number; height: number; transform: string };
+
+function projectPanel(panel: StationPanel, camera: THREE.Camera, viewport: THREE.Vector2): PanelProjection | null {
+  const { width, height } = panel.geometry.parameters;
+  const toViewport = (x: number, y: number) => {
+    const p = new THREE.Vector4(x, y, 0, 1)
+      .applyMatrix4(panel.matrixWorld)
+      .applyMatrix4(camera.matrixWorldInverse)
+      .applyMatrix4(camera.projectionMatrix);
+    return p.set((p.x + p.w) * viewport.x / 2, (p.w - p.y) * viewport.y / 2, 0, p.w);
+  };
+  const origin = toViewport(-width / 2, height / 2);
+  const right = toViewport(width / 2, height / 2);
+  const bottom = toViewport(-width / 2, -height / 2);
+  if (Math.min(origin.w, right.w, bottom.w) <= 0) return null;
+
+  const originX = origin.x / origin.w;
+  const originY = origin.y / origin.w;
+  // Size the element in screen pixels before applying perspective so its text stays sharp.
+  const cssWidth = Math.hypot(right.x / right.w - originX, right.y / right.w - originY);
+  const cssHeight = Math.hypot(bottom.x / bottom.w - originX, bottom.y / bottom.w - originY);
+  if (cssWidth < 1 || cssHeight < 1) return null;
+
+  // Retain clip-space w so CSS uses the same perspective divide as the rendered panel.
+  const across = right.sub(origin).divideScalar(cssWidth * origin.w);
+  const down = bottom.sub(origin).divideScalar(cssHeight * origin.w);
+  const matrix = [
+    across.x, across.y, 0, across.w,
+    down.x, down.y, 0, down.w,
+    0, 0, 1, 0,
+    originX, originY, 0, 1,
+  ];
+  return { width: cssWidth, height: cssHeight, transform: `matrix3d(${matrix.join(",")})` };
+}
+
+export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection: (id: StationId, projection: PanelProjection | null) => void) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.32;
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xa5b3b5, 61, 280);
+  scene.add(new THREE.HemisphereLight(0xdce9ff, 0x8c7a62, 2.15));
+  const sun = new THREE.DirectionalLight(0xffe0b1, 2.45);
+  sun.position.set(-45, 27, 32);
+  scene.add(sun);
+
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.07, 420);
+  const ray = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const lookAt = new THREE.Vector3();
+  const viewport = new THREE.Vector2();
+  scene.add(camera);
+  buildRoad(scene);
+  const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
+  const { door, hotspots, screens, titles } = buildGarage(scene, signAnisotropy);
+  buildBackdrop(scene);
+  const cockpit = buildCockpit(camera);
+
+  let position = 0;
+  let target = 0;
+  let frame = 0;
+  let previous = 0;
+  let garageProgress = 0;
+  let garageOpen = false;
+  let panelsProjected = false;
+
+  function render() {
+    const here = trackPoint(position, RACING_LINE_OFFSET);
+    const heading = trackHeading(position);
+    camera.position.set(here.x, 1.74, -here.y);
+    lookAt.set(here.x + 13 * Math.sin(heading), 0.82, -here.y - 13 * Math.cos(heading));
+    const trackFov = camera.aspect < 0.8 ? 77 : 60;
+    let fov = trackFov;
+    let turn = 0;
+
+    if (garageProgress > 0) {
+      turn = THREE.MathUtils.smootherstep(garageProgress, 0, 0.62);
+      const approach = THREE.MathUtils.smootherstep(garageProgress, 0.23, 1);
+      const wideView = THREE.MathUtils.smoothstep(camera.aspect, 0.58, 1.14);
+      const horizontalFraming = THREE.MathUtils.lerp(1.19, 0.67, wideView);
+      const garageFov = Math.max(49, THREE.MathUtils.radToDeg(2 * Math.atan(horizontalFraming / camera.aspect)));
+      const entranceOffset = THREE.MathUtils.lerp(1.66, -2.05, wideView);
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, GARAGE_FRONT + entranceOffset, approach);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.16, approach);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, -cmrGarage.bay, approach);
+      lookAt.x = THREE.MathUtils.lerp(lookAt.x, GARAGE_FRONT + 6.7, turn);
+      lookAt.y = THREE.MathUtils.lerp(lookAt.y, 1.95, turn);
+      lookAt.z = THREE.MathUtils.lerp(lookAt.z, -cmrGarage.bay, turn);
+      fov = THREE.MathUtils.lerp(trackFov, garageFov, approach);
+    }
+
+    const doorProgress = THREE.MathUtils.smootherstep(garageProgress, 0.22, 0.84);
+    door.visible = doorProgress < 1;
+    door.scale.y = Math.max(0.01, 1 - doorProgress);
+    cockpit.position.y = -0.14 - turn * 1.8;
+    cockpit.visible = turn < 0.95;
+    camera.lookAt(lookAt);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    const garageSettled = garageProgress === 1 && garageOpen;
+    if (garageSettled || panelsProjected) {
+      scene.updateMatrixWorld();
+      renderer.getSize(viewport);
+      for (const [id, title] of titles) {
+        const projection = garageSettled ? projectPanel(screens[id], camera, viewport) : null;
+        onPanelProjection(id, projection);
+        // In-world titles remain visible through camera motion and respect scene occlusion.
+        title.visible = !projection;
+      }
+    }
+    panelsProjected = garageSettled;
+    renderer.render(scene, camera);
+  }
+
+  function animate(now: number) {
+    const elapsed = previous ? Math.min(now - previous, 40) : 16;
+    previous = now;
+    position += (target - position) * (1 - Math.exp(-elapsed / 105));
+    const trackDone = Math.abs(target - position) < 0.015;
+    if (trackDone) position = target;
+
+    const garageStep = garageOpen ? elapsed / 1100 : -elapsed / 820;
+    garageProgress = THREE.MathUtils.clamp(garageProgress + garageStep, 0, 1);
+    const garageDone = garageProgress === Number(garageOpen);
+
+    render();
+    frame = trackDone && garageDone ? 0 : requestAnimationFrame(animate);
+  }
+
+  function pause() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    previous = 0;
+  }
+
+  function setPosition(distance: number, instant = false) {
+    target = distance;
+    if (instant) {
+      if (garageProgress === Number(garageOpen)) pause();
+      position = target;
+      render();
+    } else if (Math.abs(target - position) >= 0.015) {
+      requestFrame();
+    }
+  }
+
+  function requestFrame() {
+    if (frame) return;
+    previous = 0;
+    frame = requestAnimationFrame(animate);
+  }
+
+  function setGarage(open: boolean, instant = false) {
+    garageOpen = open;
+    if (instant) {
+      garageProgress = Number(open);
+      render();
+    } else if (garageProgress !== Number(open)) {
+      requestFrame();
+    }
+  }
+
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    camera.aspect = width / height;
+    renderer.setSize(width, height, false);
+    render();
+  }
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  resize();
+
+  function hits(clientX: number, clientY: number, targets: THREE.Mesh[]) {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    pointer.set((clientX - left) / width * 2 - 1, 1 - (clientY - top) / height * 2);
+    ray.setFromCamera(pointer, camera);
+    return ray.intersectObjects(targets, false).length > 0;
+  }
+
+  return {
+    setPosition,
+    setGarage,
+    hitsGarage(clientX: number, clientY: number) {
+      return hits(clientX, clientY, hotspots);
+    },
+    destroy() {
+      pause();
+      observer.disconnect();
+      scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const { material } = object;
+        if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
+        material.dispose();
+      });
+      renderer.dispose();
+    },
+  };
+}

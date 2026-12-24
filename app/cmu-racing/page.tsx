@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SectionHeading } from "@/components/section-heading";
 import { TechnologyTags } from "@/components/technology-tags";
-import { technicalStack } from "@/data/site";
+import { technicalStack, trajectoryOptimization } from "@/data/site";
 
 export default function CmuRacingPage() {
   return (
@@ -56,16 +56,12 @@ export default function CmuRacingPage() {
           </p>
         </section>
 
-        <section className="rounded-lg border border-stone-200 bg-white/82 p-6 shadow-sm shadow-stone-900/5">
+        <section id="trajectory-optimization" className="scroll-mt-24 rounded-lg border border-stone-200 bg-white/82 p-6 shadow-sm shadow-stone-900/5">
           <h2 className="text-2xl font-semibold text-stone-950">Trajectory optimization</h2>
           <p className="mt-4 text-base leading-8 text-stone-700">
-            My planning work includes B-spline trajectory representation and minimum-curvature optimization. This formulation is
-            useful for generating smooth, drivable paths that respect the vehicle dynamics and the constraints of the environment.
+            {trajectoryOptimization.summary}
           </p>
-          <p className="mt-4 text-base leading-8 text-stone-700">
-            This optimization is integrated with CarMaker in Python, providing an environment for evaluating the planned path in a
-            realistic simulation workflow.
-          </p>
+          <p className="mt-4 font-semibold text-stone-950">{trajectoryOptimization.result}.</p>
         </section>
 
         <section className="rounded-lg border border-stone-200 bg-white/82 p-6 shadow-sm shadow-stone-900/5">

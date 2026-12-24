@@ -2,11 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { socialLinks } from "@/data/site";
+import { profile, socialLinks } from "@/data/site";
+import circuitStyles from "@/components/circuit/circuit.module.css";
 
 export function SiteHeader() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+
+  if (pathname === "/circuit") {
+    return (
+      <header id="top" className={circuitStyles.header}>
+        <Link href="/" className={circuitStyles.wordmark} aria-label={`${profile.name} home`}>
+          {profile.name}
+        </Link>
+        <nav className={circuitStyles.headerLinks} aria-label="Main navigation">
+          <Link href="/#projects">Projects</Link>
+          <a href={socialLinks.resume}>Résumé</a>
+          <a href={socialLinks.email}>Contact <span aria-hidden="true">↗</span></a>
+        </nav>
+      </header>
+    );
+  }
 
   const navItems = isHome
     ? [
@@ -27,24 +43,21 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/#top"
-          className="flex shrink-0 items-center gap-3 text-sm font-semibold text-slate-950 transition-colors hover:text-teal-800"
-          aria-label="Joshua Chong home"
+          className="shrink-0 text-[0.8rem] font-semibold tracking-[-0.02em] text-slate-950 transition-colors hover:text-teal-800"
+          aria-label={`${profile.name} home`}
         >
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-950 font-mono text-[0.7rem] text-white shadow-[0_10px_18px_rgba(15,23,42,0.14)]">
-            JC
-          </span>
-          <span className="hidden text-[0.8rem] tracking-[-0.02em] sm:inline">Joshua Chong</span>
+          {profile.name}
         </Link>
 
         <nav
           aria-label="Main navigation"
-          className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto text-[0.72rem] font-medium uppercase tracking-[0.14em] text-slate-600 sm:gap-2 md:gap-4"
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-[0.65rem] font-medium uppercase tracking-[0.06em] text-slate-600 sm:justify-center sm:gap-2 sm:text-[0.72rem] sm:tracking-[0.14em] md:gap-4"
         >
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-full px-2.5 py-1.5 transition-all duration-200 hover:bg-slate-900 hover:text-white"
+              className="rounded-full px-1.5 py-1.5 transition-all duration-200 hover:bg-slate-900 hover:text-white sm:px-2.5"
             >
               {item.label}
             </Link>
