@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { rearClampOffset, vexIntakeSpeed, vexRingRadius, vexRobotScale } from "./vex-run";
+import { rearClampOffset, vexHang, vexIntakeSpeed, vexLadyBrownPivot, vexRingRadius, vexRobotScale } from "./vex-run";
 
 export function buildVexRobot() {
   const robot = new THREE.Group();
@@ -131,6 +131,10 @@ export function buildVexRobot() {
   channel([-0.13, 0.91, -0.34], [-0.13, 0.91, 0.34]);
   channel([-0.38, 0.45, -0.34], [-0.38, 0.45, 0.34]);
 
+  const goalOutlet = new THREE.Vector3(0.24, 1.13, 0);
+  const goalFlipPivot = goalOutlet.clone();
+  goalFlipPivot.x += 0.15;
+
   // Two chain runs and cleats are visible through the open intake frame.
   for (const offset of [-0.112, 0.112]) {
     block(dark, 0.036, 1.03, 0.033, -0.045, 0.62, offset).rotation.z = -0.53;
@@ -224,7 +228,7 @@ export function buildVexRobot() {
   const forkSeat = new THREE.Vector3(0.482, 0.053, 0);
   const armAxis = new THREE.Vector3(0, 0, 1);
   const ladyBrown = new THREE.Group();
-  ladyBrown.position.set(-0.24, 1.144, 0);
+  ladyBrown.position.set(...vexLadyBrownPivot);
   robot.add(ladyBrown);
   const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.69, 12), steel);
   pivot.rotation.x = Math.PI / 2;
@@ -241,6 +245,18 @@ export function buildVexRobot() {
   const jawDepth = 0.033;
   const jawGeometry = new THREE.ExtrudeGeometry(jawShape, { depth: jawDepth, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.006, bevelSegments: 1 });
   jawGeometry.translate(0, 0, -jawDepth / 2);
+  const hangSeat = new THREE.Vector3(...vexHang.hookSeat);
+  const hookProfile = new THREE.Shape();
+  hookProfile.moveTo(-0.085, -0.018);
+  hookProfile.lineTo(-0.085, 0.091);
+  hookProfile.lineTo(0.105, 0.091);
+  hookProfile.lineTo(0.105, 0.072);
+  hookProfile.lineTo(0.072, 0.055);
+  hookProfile.lineTo(-0.055, 0.055);
+  hookProfile.lineTo(-0.055, -0.018);
+  hookProfile.closePath();
+  const hookGeometry = new THREE.ExtrudeGeometry(hookProfile, { depth: 0.025, bevelEnabled: false });
+  hookGeometry.translate(0, 0, -0.0125);
   // Leave the ring hole open and support the outside of the rim on each side.
   const guideOffset = vexRingRadius / vexRobotScale - jawDepth / 2 - 0.009;
   for (const side of [-1, 1]) {
@@ -264,6 +280,11 @@ export function buildVexRobot() {
     const jaw = new THREE.Mesh(jawGeometry, dark);
     jaw.position.set(forkSeat.x - 0.025, 0.026, guideZ);
     ladyBrown.add(jaw);
+    const hook = new THREE.Mesh(hookGeometry, aluminum);
+    hook.position.copy(hangSeat);
+    hook.position.z = guideZ;
+    hook.rotation.z = -vexHang.angle;
+    ladyBrown.add(hook);
   }
 
   const plate = document.createElement("canvas");
@@ -322,7 +343,10 @@ export function buildVexRobot() {
   return {
     robot,
     wheels,
+    goalOutlet,
+    goalFlipPivot,
     animateMechanisms,
+    hangHookPosition: hangSeat.clone().applyAxisAngle(armAxis, vexHang.angle).add(ladyBrown.position),
     armRingPosition: (position: THREE.Vector3, angle = ladyBrown.rotation.z) =>
       position.copy(forkSeat).applyAxisAngle(armAxis, angle).add(ladyBrown.position),
   };

@@ -1,6 +1,30 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { skillsRedRings, vexReferenceUrl, vexRingTransfers, vexRunChapters, vexRunDuration } from "./vex-run";
+import { vexRunChapters, vexRunDuration } from "./vex-run";
 import styles from "./circuit.module.css";
+
+// Match the first goal score, Lady Brown handoff, wall score, and row pickup
+// in the 27–35 s clip. The original robot and model take different times
+// between those events.
+const comparisonSync = [
+  { replay: 5.98, clip: 0 },
+  { replay: 6.45, clip: 0.42 },
+  { replay: 8.28, clip: 1.72 },
+  { replay: 11.23, clip: 5.72 },
+  { replay: 13.22, clip: 7.25 },
+  { replay: 13.80, clip: 8 },
+] as const;
+
+function syncComparison(video: HTMLVideoElement, time: number, playing: boolean) {
+  if (video.readyState === 0 || time < comparisonSync[0].replay) return;
+  const index = comparisonSync.findIndex(({ replay }) => time < replay);
+  if (index < 1) return;
+  const from = comparisonSync[index - 1];
+  const to = comparisonSync[index];
+  const rate = (to.clip - from.clip) / (to.replay - from.replay);
+  const target = from.clip + (time - from.replay) * rate;
+  if (video.playbackRate !== rate) video.playbackRate = rate;
+  if (Math.abs(video.currentTime - target) > (playing ? 0.12 : 0.01)) video.currentTime = target;
+}
 
 function timeLabel(seconds: number) {
   const total = Math.floor(seconds);
@@ -18,7 +42,9 @@ export function VexReplay({ autoPlay, onTimeChange, onStop }: Props) {
   const [time, setTime] = useState(0);
   const position = useRef(0);
   const playButton = useRef<HTMLButtonElement>(null);
+  const comparison = useRef<HTMLVideoElement>(null);
   const notify = useEffectEvent(onTimeChange);
+  const showingComparison = time >= comparisonSync[0].replay && time < comparisonSync[comparisonSync.length - 1].replay;
 
   function seek(next: number) {
     position.current = next;
@@ -27,6 +53,17 @@ export function VexReplay({ autoPlay, onTimeChange, onStop }: Props) {
   }
 
   useEffect(() => { playButton.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    if (comparison.current) syncComparison(comparison.current, time, playing);
+  }, [time, playing]);
+  useEffect(() => {
+    const video = comparison.current;
+    if (!video) return;
+    if (playing && showingComparison) void video.play().catch(() => {});
+    else video.pause();
+    return () => video.pause();
+  }, [playing, showingComparison]);
+
   useEffect(() => {
     if (!playing) return;
     let last: number | undefined;
@@ -46,47 +83,58 @@ export function VexReplay({ autoPlay, onTimeChange, onStop }: Props) {
   }, [playing]);
 
   const chapter = vexRunChapters.findLast(({ time: start }) => start <= time) ?? vexRunChapters[0];
-  const placed = vexRingTransfers.filter(({ score }) => score <= time).length;
   return (
-    <section className={styles.vexReplay} aria-label="Autonomous replay">
-      <div className={styles.replayHeading}>
-        <div>
-          <h2>Autonomous skills replay</h2>
-          <p>955R follows the <a href={vexReferenceUrl} target="_blank" rel="noreferrer">2011D reference run</a>.</p>
-        </div>
-        <button type="button" onClick={onStop}>Back to field</button>
-      </div>
-      <div className={styles.replayTimeline}>
-        <span>{chapter.label}</span>
-        <span>{timeLabel(time)} / {timeLabel(vexRunDuration)}</span>
-        <input
-          aria-label="Replay timeline"
-          aria-valuetext={`${timeLabel(time)} of ${timeLabel(vexRunDuration)}`}
-          type="range"
-          min={0}
-          max={vexRunDuration}
-          step={0.05}
-          value={time}
-          onChange={(event) => {
-            setPlaying(false);
-            seek(event.target.valueAsNumber);
-          }}
+    <>
+      <figure className={styles.replayComparison} hidden={!showingComparison}>
+        <video
+          ref={comparison}
+          src="/vex/955r-left-side.mp4"
+          preload="auto"
+          muted
+          playsInline
+          onLoadedMetadata={(event) => syncComparison(event.currentTarget, time, playing)}
         />
-      </div>
-      <div className={styles.replayButtons}>
-        <button
-          ref={playButton}
-          type="button"
-          onClick={() => {
-            if (time >= vexRunDuration) seek(0);
-            setPlaying(!playing);
-          }}
-        >
-          {playing ? "Pause" : time >= vexRunDuration ? "Play again" : "Play"}
-        </button>
-        <button type="button" onClick={() => seek(0)}>Restart</button>
-        <span className={styles.redRingCount}>{placed} / {skillsRedRings.length} red rings placed</span>
-      </div>
-    </section>
+        <figcaption>955R footage <span>0:27–0:35</span></figcaption>
+      </figure>
+      <section className={styles.vexReplay} aria-label="Autonomous replay">
+        <div className={styles.replayHeading}>
+          <div>
+            <h2>Autonomous skills replay</h2>
+            <p>Our autonomous routine helped 955R place in the top 150 worldwide in VEX Robot Skills.</p>
+          </div>
+          <button type="button" onClick={onStop}>Back to field</button>
+        </div>
+        <div className={styles.replayTimeline}>
+          <span>{chapter.label}</span>
+          <span>{timeLabel(time)} / {timeLabel(vexRunDuration)}</span>
+          <input
+            aria-label="Replay timeline"
+            aria-valuetext={`${timeLabel(time)} of ${timeLabel(vexRunDuration)}`}
+            type="range"
+            min={0}
+            max={vexRunDuration}
+            step={0.05}
+            value={time}
+            onChange={(event) => {
+              setPlaying(false);
+              seek(event.target.valueAsNumber);
+            }}
+          />
+        </div>
+        <div className={styles.replayButtons}>
+          <button
+            ref={playButton}
+            type="button"
+            onClick={() => {
+              if (time >= vexRunDuration) seek(0);
+              setPlaying(!playing);
+            }}
+          >
+            {playing ? "Pause" : time >= vexRunDuration ? "Play again" : "Play"}
+          </button>
+          <button type="button" onClick={() => seek(0)}>Restart</button>
+        </div>
+      </section>
+    </>
   );
 }

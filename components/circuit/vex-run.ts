@@ -37,7 +37,7 @@ type TransferCue = {
 
 export const vexRobotScale = 0.76;
 export const vexIntakeSpeed = 0.85;
-export const goalFlipDuration = 0.25;
+export const goalFlipDuration = 0.22;
 export const goalDropDuration = 0.10;
 const openingWallContact = 10.94;
 const farRingArrival = 8.11;
@@ -56,7 +56,15 @@ const farBlueGoal = 3;
 const farBlueCorner = [-3.28, 3.31] as const;
 const farGoalPushStart = 53.95;
 const farGoalPushEnd = 56.64;
-export const vexHang = { reverseStart: 57.12, latch: 58.77, lifted: 59.72, angle: 0.31, barHeight: 1.02 } as const;
+export const vexLadyBrownPivot = [-0.24, 1.144, 0] as const;
+export const vexHang = {
+  openStart: farGoalPushEnd,
+  reverseStart: 57.12,
+  latch: 58.77,
+  angle: 0.86,
+  hookSeat: [0.29, -0.12, 0],
+  barHeight: 1.02,
+} as const;
 export const intakeDepth = 0.46 * vexRobotScale;
 const centeredIntakeHalfWidth = 0.235 * vexRobotScale;
 const firstOpeningRing = 10;
@@ -74,8 +82,6 @@ export const vexRingRadius = 0.17;
 function stack(destination: SkillsDestination, transfers: readonly (readonly [ring: number, pickup: number, score: number, intakeHalfWidth?: number])[]): TransferCue[] {
   return transfers.map(([ring, pickup, score, intakeHalfWidth]) => ({ ring, pickup, score, destination, intakeHalfWidth }));
 }
-
-export const vexReferenceUrl = "https://www.youtube.com/watch?v=FhN6n3acSlw&t=6s";
 
 const firstGoalTransfers: TransferCue[] = [
   ...stack({ kind: "goal", goal: 0 }, [
@@ -95,8 +101,8 @@ const secondGoalDestination = { kind: "goal", goal: 1 } as const;
 const secondWallDestination = { kind: "wall", wall: "audience" } as const;
 const middleGoalDestination = { kind: "goal", goal: 2 } as const;
 
-// Video time 0:06 is replay time zero. The second goal mirrors the first
-// goal's floor contacts and scoring order across the center of the field.
+// The second goal mirrors the first goal's floor contacts and scoring order
+// across the center of the field.
 const transferCues: TransferCue[] = [
   ...stack({ kind: "wall", wall: "red" }, [[0, 0, 1.08]]),
   ...firstGoalTransfers,
@@ -133,6 +139,12 @@ function straightProgress(time: number, distance: number) {
   return braking ? 1 - travelled : travelled;
 }
 
+const coastRamp = 0.52;
+function coastProgress(time: number) {
+  const t = Math.min(1, time / coastRamp);
+  return (coastRamp * t ** 3 * (1 - t / 2) + Math.max(0, time - coastRamp)) / (1 - coastRamp / 2);
+}
+
 // Find when the hitch reaches the goal during the continuous reverse.
 function timeAtDriveFraction(from: number, to: number, distance: number, fraction: number) {
   let lower = 0;
@@ -167,7 +179,9 @@ type GoalStep =
   | readonly [end: number, motion: "drive", signedDistance: number]
   | readonly [end: number, motion: "pivot", headingDegrees: number]
   | readonly [end: number, motion: "hold"];
-type Step = GoalStep | readonly [end: number, motion: "forward" | "reverse", x: number, z: number];
+type Step = GoalStep
+  | readonly [end: number, motion: "coast", signedDistance: number]
+  | readonly [end: number, motion: "forward" | "reverse", x: number, z: number];
 
 const [first, , third] = vexGoalRuns;
 const start = { time: 0, x: 0, z: -allianceWallStop, yaw: -Math.PI / 2, travel: 0, rotation: 0 };
@@ -230,9 +244,19 @@ const pushEndX = bumperEndX - bumperOffset * pushSin;
 const pushEndZ = bumperEndZ - bumperOffset * pushCos;
 const farGoalPushDrive = (pushStartX - pushEndX) * pushCos + (pushEndZ - pushStartZ) * pushSin;
 
-// The northwest ladder face is square to a 45-degree heading. Stop with
-// the raised fork at the lower bar while the chassis stays on the outside.
-const hangReverse = 0.88 + 0.153 - (pushEndZ - pushEndX) / Math.SQRT2;
+// The near ladder face is square to a 45-degree heading. The hook seat
+// reaches the bar while the chassis stays outside the ladder.
+const hangHookReach = (vexLadyBrownPivot[0] + vexHang.hookSeat[0] * Math.cos(vexHang.angle)
+  - vexHang.hookSeat[1] * Math.sin(vexHang.angle)) * vexRobotScale;
+const hangReverse = 0.88 + hangHookReach - (pushEndZ - pushEndX) / Math.SQRT2;
+
+export function vexHangPitch(time: number) {
+  const elapsed = Math.max(0, time - vexHang.latch);
+  const approachSpeed = -hangReverse / ((vexHang.latch - vexHang.reverseStart) * (1 - coastRamp / 2));
+  const frequency = 8.9;
+  const swing = 0.55 * approachSpeed / frequency * Math.exp(-1.6 * elapsed) * Math.sin(frequency * elapsed);
+  return swing - 0.055 * (1 - Math.exp(-2.8 * elapsed));
+}
 const goalSteps: readonly GoalStep[] = [
   [2.48, "pivot", first.pickupYaw], [firstReverse.from, "hold"],
   [firstReverse.to, "drive", firstReverse.distance],
@@ -269,7 +293,7 @@ const steps: readonly Step[] = [
   [52.59, "drive", middleParkReverse], [third.release, "hold"],
   [53.42, "drive", parkExitDrive], [farGoalPushStart, "pivot", pushHeading * 180 / Math.PI],
   [farGoalPushEnd, "drive", farGoalPushDrive], [vexHang.reverseStart, "pivot", 45],
-  [vexHang.latch, "drive", hangReverse],
+  [vexHang.latch, "coast", hangReverse],
   [vexRunDuration, "hold"],
 ];
 
@@ -279,7 +303,7 @@ function shortestTurn(from: number, to: number) {
 }
 
 const turnDurationFraction = 0.88;
-type Key = typeof start & { motion?: "drive" | "turn" };
+type Key = typeof start & { motion?: "drive" | "coast" | "turn" };
 const keys: Key[] = [start];
 for (const step of steps) {
   const [time, motion] = step;
@@ -289,10 +313,10 @@ for (const step of steps) {
   } else if (motion === "pivot") {
     const angle = shortestTurn(previous.yaw, step[2] * Math.PI / 180);
     keys.push({ ...previous, time, yaw: previous.yaw + angle, rotation: previous.rotation + angle, motion: "turn" });
-  } else if (motion === "drive") {
+  } else if (motion === "drive" || motion === "coast") {
     const distance = step[2];
     const [x, z] = moveAlong([previous.x, previous.z], previous.yaw, distance);
-    keys.push({ ...previous, time, x, z, travel: previous.travel + distance, motion: "drive" });
+    keys.push({ ...previous, time, x, z, travel: previous.travel + distance, motion });
   } else {
     const [, , x, z] = step;
     const dx = x - previous.x;
@@ -317,7 +341,9 @@ export function vexPose(time: number) {
   const t = Math.max(0, Math.min(1, (time - a.time) / (b.time - a.time)));
   // Finish the turn early enough for the chassis to settle before translation.
   const progress = b.motion === "turn" ? Math.min(1, t / turnDurationFraction) : t;
-  const ease = b.motion === "drive" ? straightProgress(t, b.travel - a.travel) : progress * progress * (3 - 2 * progress);
+  let ease = progress * progress * (3 - 2 * progress);
+  if (b.motion === "drive") ease = straightProgress(t, b.travel - a.travel);
+  if (b.motion === "coast") ease = coastProgress(t);
   return {
     x: a.x + (b.x - a.x) * ease,
     z: a.z + (b.z - a.z) * ease,
@@ -445,7 +471,7 @@ export const vexRunChapters = [
   { time: 51.12, label: "Turn counterclockwise and back the goal into the corner" },
   { time: third.release, label: "Pull straight out and line up with the far goal" },
   { time: farGoalPushStart, label: "Push the far goal into the corner" },
-  { time: farGoalPushEnd, label: "Turn toward the ladder bar" },
-  { time: vexHang.reverseStart, label: "Reverse to the bar and open Lady Brown" },
-  { time: vexHang.latch, label: "Hang from the ladder" },
+  { time: farGoalPushEnd, label: "Turn toward the ladder and open Lady Brown" },
+  { time: vexHang.reverseStart, label: "Reverse to the bar with Lady Brown locked" },
+  { time: vexHang.latch, label: "Catch the bar and swing into a passive hang" },
 ] as const;

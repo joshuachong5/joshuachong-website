@@ -515,6 +515,44 @@
 
 .bottom[hidden] { display: none; }
 
+.replayComparison {
+  position: absolute;
+  z-index: 1;
+  top: clamp(0.75rem, 3vh, 1.65rem);
+  left: var(--side);
+  width: min(clamp(6.5rem, 16vw, 13rem), 25svh);
+  overflow: hidden;
+  border: 1px solid #64768a;
+  border-radius: 0.6rem;
+  background: #15202cf5;
+  box-shadow: 0 8px 30px #10192645;
+  pointer-events: none;
+}
+
+.replayComparison video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  background: #111a24;
+}
+
+.replayComparison figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  color: var(--light);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.replayComparison figcaption span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .vexReplay {
   position: absolute;
   z-index: 1;
@@ -554,12 +592,6 @@
   font-size: 0.74rem;
 }
 
-.replayHeading a {
-  color: #b9dcff;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
 .replayTimeline {
   margin: 0.55rem 0 0.4rem;
   flex-wrap: wrap;
@@ -588,14 +620,6 @@
   border-color: var(--amber);
   background: var(--amber);
   color: #20252c;
-}
-
-.redRingCount {
-  margin-left: auto;
-  color: #ffb7bd;
-  font-size: 0.73rem;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 @media (min-width: 1000px) {
