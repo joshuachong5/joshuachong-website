@@ -706,7 +706,7 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffebcd });
 
   // Open sides and a roofed team pit give the field a trackside event setting.
-  box(pavilion, apron, [14, 0.12, 15.4], [6.1, 0, 0]);
+  box(pavilion, apron, [15.5, 0.12, 15.4], [6.85, 0, 0]);
   const roof = new THREE.Group();
   pavilion.add(roof);
   box(roof, canopy, [11.9, 0.18, 15.25], [7, 5.85, 0]);
@@ -717,8 +717,8 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
       box(pavilion, dark, [0.37, 0.52, 0.37], [x, 0.32, side * 7.27]);
     }
     box(roof, frame, [11.74, 0.26, 0.24], [7, 5.66, side * 7.27]);
-    box(pavilion, apron, [0.19, 2.7, 3.25], [11.8, 1.42, side * 5.63]);
   }
+
   for (const depth of [2.4, 6.15, 9.9]) {
     box(roof, frame, [0.26, 0.25, 14.7], [depth, 5.62, 0]);
     for (const offset of [-3, 3]) {
@@ -815,6 +815,178 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
       box(pavilion, tape, [0.85, 0.009, 0.038], [center + side * 3.28, fieldY + 0.008, corner * 3.28]).rotation.y = side * corner * Math.PI / 4;
     }
   }
+
+  // Close the existing alliance tape into driver boxes on the apron.
+  const driverBoxBack = 5.16;
+  const driverBoxLegStart = 4.55;
+  const driverTapeWidth = 0.085;
+  const driverBoxLegEnd = driverBoxBack - driverTapeWidth / 2;
+  for (const side of [-1, 1]) {
+    const alliance = side < 0 ? red : blue;
+    const legCenter = (driverBoxLegStart + driverBoxLegEnd) / 2;
+    for (const end of [-1, 1]) {
+      box(pavilion, alliance, [0.11, 0.021, driverBoxLegEnd - driverBoxLegStart], [center + end * 2.65, 0.085, side * legCenter]);
+    }
+    box(pavilion, alliance, [5.41, 0.021, driverTapeWidth], [center, 0.085, side * driverBoxBack]);
+  }
+
+  // The table sits beyond the far end of the field, facing the apron.
+  const controlTable = new THREE.Group();
+  controlTable.position.set(10.8, 0.06, -1.32);
+  pavilion.add(controlTable);
+  box(controlTable, silver, [0.69, 0.056, 1.63], [0, 0.49, 0]);
+  box(controlTable, frame, [0.64, 0.078, 1.55], [0, 0.432, 0]);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const leg = box(controlTable, silver, [0.036, 0.42, 0.036], [side * 0.25, 0.22, end * 0.65]);
+      leg.rotation.x = end * 0.09;
+      box(controlTable, dark, [0.078, 0.025, 0.07], [side * 0.25, 0.014, end * 0.67]);
+    }
+    box(controlTable, frame, [0.51, 0.035, 0.035], [0, 0.22, side * 0.65]);
+  }
+  box(controlTable, dark, [0.28, 0.026, 0.47], [0.12, 0.531, -0.24]);
+  box(controlTable, frame, [0.042, 0.13, 0.06], [0.15, 0.60, -0.24]);
+  box(controlTable, dark, [0.055, 0.28, 0.48], [0.15, 0.777, -0.24]);
+  const controlDisplay = canvasPanel(0.425, 0.225, (context, width, height) => {
+    context.fillStyle = "#172732";
+    context.fillRect(0, 0, width, height);
+    context.font = `700 ${height * 0.21}px system-ui`;
+    context.textAlign = "center";
+    context.fillStyle = "#dce5ec";
+    context.fillText("FIELD CONTROL", width / 2, height * 0.33);
+    context.fillStyle = "#ca394c";
+    context.fillRect(width * 0.1, height * 0.54, width * 0.36, height * 0.22);
+    context.fillStyle = "#368cce";
+    context.fillRect(width * 0.54, height * 0.54, width * 0.36, height * 0.22);
+  }, anisotropy);
+  controlDisplay.position.set(0.121, 0.777, -0.24);
+  controlDisplay.rotation.y = -Math.PI / 2;
+  controlTable.add(controlDisplay);
+  box(controlTable, dark, [0.31, 0.025, 0.42], [-0.16, 0.531, -0.24]);
+  box(controlTable, dark, [0.31, 0.11, 0.31], [-0.02, 0.57, 0.44]);
+  for (const [z, material] of [[0.36, red], [0.44, lamp], [0.52, blue]] as const) {
+    box(controlTable, material, [0.013, 0.026, 0.029], [-0.179, 0.575, z]);
+  }
+
+  // Keep the center aisle behind field control clear between inspection and queueing.
+  const inspection = new THREE.Group();
+  inspection.position.set(11.64, 0.06, -4.55);
+  pavilion.add(inspection);
+  box(inspection, silver, [1.2, 0.061, 2.35], [0, 0.52, 0]);
+  box(inspection, frame, [1.13, 0.16, 2.23], [0, 0.42, 0]);
+  mountPanel(inspection, signPanel(["ROBOT INSPECTION"], 1.51, 0.212, { fontSize: 155, anisotropy }), -0.568, 0.418);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      box(inspection, silver, [0.055, 0.37, 0.055], [side * 0.49, 0.195, end * 0.97]);
+      box(inspection, dark, [0.083, 0.026, 0.083], [side * 0.49, 0.013, end * 0.97]);
+    }
+    box(inspection, frame, [0.99, 0.042, 0.048], [0, 0.18, side * 0.97]);
+  }
+
+  // The open sizing frame marks the robot envelope while leaving the tabletop visible.
+  const sizingGauge = new THREE.Group();
+  sizingGauge.position.set(0.026, 0.55, -0.47);
+  inspection.add(sizingGauge);
+  box(sizingGauge, dark, [0.98, 0.022, 0.98], [0, 0.011, 0]);
+  const gaugeHalfWidth = 0.45;
+  const gaugeTop = 0.92;
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      box(sizingGauge, silver, [0.039, 0.9, 0.039], [side * gaugeHalfWidth, 0.47, end * gaugeHalfWidth]);
+      box(sizingGauge, yellow, [0.045, 0.12, 0.045], [side * gaugeHalfWidth, gaugeTop - 0.08, end * gaugeHalfWidth]);
+    }
+    box(sizingGauge, silver, [0.94, 0.036, 0.036], [0, gaugeTop, side * gaugeHalfWidth]);
+    box(sizingGauge, silver, [0.036, 0.036, 0.94], [side * gaugeHalfWidth, gaugeTop, 0]);
+  }
+
+  const clipboard = new THREE.Group();
+  clipboard.position.set(-0.18, 0.552, 0.57);
+  clipboard.rotation.y = 0.18;
+  inspection.add(clipboard);
+  box(clipboard, frame, [0.45, 0.023, 0.30], [0, 0.012, 0]);
+  box(clipboard, tape, [0.38, 0.007, 0.247], [0, 0.025, 0]);
+  box(clipboard, silver, [0.068, 0.021, 0.13], [0.177, 0.035, 0]);
+  for (const x of [-0.118, -0.038, 0.042, 0.122]) {
+    box(clipboard, frame, [0.009, 0.002, 0.139], [x, 0.029, -0.025]);
+  }
+
+  const queueTape = paint(0xe0b561);
+  const queueFront = 2.75;
+  const queueBack = 6.55;
+  const queueNearEdge = 10.68;
+  const queueFarEdge = 11.88;
+  const queueWidthCenter = (queueNearEdge + queueFarEdge) / 2;
+  for (const x of [queueNearEdge, queueFarEdge]) {
+    box(pavilion, queueTape, [0.05, 0.009, queueBack - queueFront], [x, 0.065, (queueFront + queueBack) / 2]);
+  }
+  for (const z of [3.48, 4.66, 5.84]) {
+    box(pavilion, queueTape, [0.055, 0.009, 0.37], [queueWidthCenter, 0.065, z + 0.06]);
+    for (const side of [-1, 1]) {
+      box(pavilion, queueTape, [0.058, 0.008, 0.27], [queueWidthCenter + side * 0.081, 0.065, z - 0.117]).rotation.y = side * Math.PI / 4;
+    }
+  }
+
+  // A short belt runs along the rear of the lane, with both ends open.
+  const queuePost = new THREE.CylinderGeometry(0.036, 0.036, 0.62, 12);
+  const queuePostBase = new THREE.CylinderGeometry(0.129, 0.15, 0.05, 12);
+  const queuePosts = [2.93, 4.67, 6.41] as const;
+  for (const z of queuePosts) {
+    const base = new THREE.Mesh(queuePostBase, dark);
+    base.position.set(queueFarEdge, 0.085, z);
+    const post = new THREE.Mesh(queuePost, silver);
+    post.position.set(queueFarEdge, 0.42, z);
+    pavilion.add(base, post);
+  }
+  for (let index = 1; index < queuePosts.length; index += 1) {
+    const [start, end] = [queuePosts[index - 1], queuePosts[index]];
+    box(pavilion, frame, [0.024, 0.056, end - start - 0.07], [queueFarEdge, 0.665, (start + end) / 2]);
+  }
+
+  // Both field cameras are on the opposite side of the playing surface.
+  const spectatorRail = new THREE.Group();
+  spectatorRail.position.set(4.5, 0.06, 6.23);
+  pavilion.add(spectatorRail);
+  for (const x of [-1.4, 0, 1.4]) {
+    box(spectatorRail, silver, [0.072, 0.79, 0.072], [x, 0.395, 0]);
+    box(spectatorRail, dark, [0.19, 0.042, 0.3], [x, 0.021, 0]);
+  }
+  box(spectatorRail, frame, [2.94, 0.065, 0.068], [0, 0.78, 0]);
+  box(spectatorRail, frame, [2.87, 0.047, 0.052], [0, 0.42, 0]);
+
+  const bleachers = new THREE.Group();
+  bleachers.position.set(12.5, 0.06, 0.18);
+  bleachers.rotation.y = Math.PI / 2;
+  pavilion.add(bleachers);
+  const bleacherWidth = 4.66;
+  const bleacherSupports = [-2.14, -0.72, 0.72, 2.14];
+  const bleacherRows = [
+    { depth: -0.28, height: 0.38 },
+    { depth: 0.30, height: 0.64 },
+    { depth: 0.88, height: 0.90 },
+    { depth: 1.46, height: 1.16 },
+  ];
+  for (const { depth, height } of bleacherRows) {
+    const footboardHeight = height - 0.23;
+    box(bleachers, silver, [bleacherWidth, 0.055, 0.32], [0, height, depth]);
+    box(bleachers, frame, [bleacherWidth - 0.05, 0.077, 0.09], [0, height - 0.061, depth]);
+    box(bleachers, frame, [bleacherWidth - 0.05, 0.043, 0.27], [0, footboardHeight, depth - 0.28]);
+    for (const rib of [-0.091, 0, 0.091]) {
+      box(bleachers, frame, [bleacherWidth - 0.03, 0.008, 0.012], [0, height + 0.028, depth + rib]);
+    }
+    for (const x of bleacherSupports) {
+      box(bleachers, silver, [0.053, height - 0.052, 0.055], [x, (height - 0.052) / 2, depth]);
+      box(bleachers, silver, [0.054, 0.039, 0.42], [x, footboardHeight - 0.039, depth - 0.18]);
+      box(bleachers, dark, [0.127, 0.023, 0.14], [x, 0.012, depth]);
+    }
+  }
+  const firstRow = bleacherRows[0];
+  const lastRow = bleacherRows[bleacherRows.length - 1];
+  const frameDepth = lastRow.depth - firstRow.depth;
+  for (const x of bleacherSupports) {
+    box(bleachers, silver, [0.054, 0.039, frameDepth + 0.055], [x, 0.18, firstRow.depth + frameDepth / 2]);
+    box(bleachers, silver, [0.041, 0.45, 0.041], [x, lastRow.height + 0.16, lastRow.depth + 0.12]);
+  }
+  box(bleachers, silver, [bleacherWidth, 0.047, 0.047], [0, lastRow.height + 0.37, lastRow.depth + 0.12]);
 
   // A three-level climbing ladder with a high stake on the audience-facing post.
   const ladder = new THREE.Group();
@@ -927,10 +1099,137 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
     box(pit, frame, [0.045, 0.23, 0.99], [-0.454, height, -0.89]);
     box(pit, silver, [0.052, 0.038, 0.26], [-0.49, height + 0.045, -0.89]);
   }
-  box(pit, blue, [0.44, 0.28, 0.6], [0.09, 1.31, 0.75]);
-  box(pit, dark, [0.41, 0.11, 0.48], [-0.18, 1.22, -0.29]);
-  box(pit, red, [0.38, 0.17, 0.5], [0.18, 1.26, -0.96]);
   box(pit, frame, [0.13, 2.16, 3.38], [0.68, 1.3, 0]);
+
+  box(pit, dark, [0.05, 0.59, 2.24], [0.59, 2.06, 0]);
+  mountPanel(pit, signPanel(["955R PIT"], 2.2, 0.54, { trimColor: "#ca394c", fontSize: 183, anisotropy }), 0.563, 2.06);
+
+  const charger = new THREE.Group();
+  charger.position.set(-0.17, 1.17, -0.23);
+  pit.add(charger);
+  box(charger, dark, [0.43, 0.10, 0.59], [0, 0.05, 0]);
+  box(charger, frame, [0.39, 0.028, 0.55], [0.01, 0.11, 0]);
+  const chargeLight = new THREE.MeshBasicMaterial({ color: 0x8cdb9f });
+  for (const side of [-1, 1]) {
+    box(charger, dark, [0.27, 0.017, 0.17], [0.046, 0.128, side * 0.13]);
+    box(charger, frame, [0.028, 0.038, 0.17], [0.18, 0.141, side * 0.13]);
+    box(charger, side < 0 ? chargeLight : lamp, [0.043, 0.009, 0.026], [-0.15, 0.129, side * 0.13]);
+  }
+  box(charger, dark, [0.28, 0.073, 0.16], [0.035, 0.167, -0.13]);
+  box(charger, red, [0.055, 0.014, 0.105], [0.055, 0.205, -0.13]);
+
+  const laptop = new THREE.Group();
+  laptop.position.set(0.02, 1.17, -0.98);
+  laptop.rotation.y = 0.09;
+  pit.add(laptop);
+  box(laptop, silver, [0.48, 0.036, 0.72], [0, 0.019, 0]);
+  box(laptop, frame, [0.097, 0.004, 0.18], [-0.154, 0.039, 0]);
+  const keyboard = canvasPanel(0.62, 0.21, (context, width, height) => {
+    context.fillStyle = "#232c35";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#495764";
+    for (let row = 0; row < 4; row += 1) {
+      for (let column = 0; column < 12; column += 1) {
+        context.fillRect(width * (column + 0.18) / 12, height * (row + 0.18) / 4, width * 0.65 / 12, height * 0.62 / 4);
+      }
+    }
+  }, anisotropy);
+  keyboard.position.set(0.052, 0.04, 0);
+  keyboard.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  laptop.add(keyboard);
+  const laptopLid = new THREE.Group();
+  laptopLid.position.set(0.222, 0.034, 0);
+  laptopLid.rotation.z = -0.19;
+  laptop.add(laptopLid);
+  box(laptopLid, frame, [0.035, 0.45, 0.72], [0, 0.225, 0]);
+  const laptopDisplay = canvasPanel(0.66, 0.39, (context, width, height) => {
+    context.fillStyle = "#162837";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#3a5164";
+    context.fillRect(0, 0, width, height * 0.095);
+    context.fillRect(0, height * 0.095, width * 0.17, height);
+    for (const [row, length] of [0.52, 0.67, 0.44, 0.57, 0.36, 0.59].entries()) {
+      const x = width * (row % 3 === 0 ? 0.24 : 0.29);
+      const y = height * (0.22 + row * 0.111);
+      context.fillStyle = row % 3 === 0 ? "#dfa071" : "#87c3d4";
+      context.fillRect(x, y, width * length * 0.39, height * 0.023);
+      context.fillStyle = "#8da5ba";
+      context.fillRect(x + width * length * 0.39 + width * 0.024, y, width * length * 0.53, height * 0.023);
+    }
+  }, anisotropy);
+  mountPanel(laptopLid, laptopDisplay, -0.018, 0.225);
+
+  const controller = new THREE.Group();
+  controller.position.set(-0.085, 1.17, 0.77);
+  controller.rotation.y = -0.23;
+  controller.scale.set(0.84, 1, 0.84);
+  pit.add(controller);
+  const controllerShape = new THREE.Shape();
+  controllerShape.moveTo(-0.208, 0.181);
+  controllerShape.quadraticCurveTo(-0.28, 0.183, -0.294, 0.092);
+  controllerShape.bezierCurveTo(-0.304, 0.032, -0.321, -0.102, -0.306, -0.163);
+  controllerShape.quadraticCurveTo(-0.297, -0.234, -0.239, -0.218);
+  controllerShape.bezierCurveTo(-0.203, -0.213, -0.185, -0.16, -0.172, -0.132);
+  controllerShape.quadraticCurveTo(0, -0.10, 0.172, -0.132);
+  controllerShape.bezierCurveTo(0.185, -0.16, 0.203, -0.213, 0.239, -0.218);
+  controllerShape.quadraticCurveTo(0.297, -0.234, 0.306, -0.163);
+  controllerShape.bezierCurveTo(0.321, -0.102, 0.304, 0.032, 0.294, 0.092);
+  controllerShape.quadraticCurveTo(0.28, 0.183, 0.208, 0.181);
+  controllerShape.quadraticCurveTo(0, 0.201, -0.208, 0.181);
+  controllerShape.closePath();
+  const shellDepth = 0.064;
+  const shellBevel = 0.023;
+  const controllerFaceY = shellDepth + shellBevel * 2;
+  const gamepad = new THREE.Mesh(new THREE.ExtrudeGeometry(controllerShape, {
+    depth: shellDepth, bevelSize: 0.035, bevelThickness: shellBevel, bevelSegments: 5, curveSegments: 16,
+  }), dark);
+  gamepad.position.y = shellBevel;
+  gamepad.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  controller.add(gamepad);
+  box(controller, frame, [0.235, 0.009, 0.214], [0.041, controllerFaceY + 0.003, 0]);
+  const controllerScreen = new THREE.MeshBasicMaterial({ color: 0x9bac96 });
+  box(controller, controllerScreen, [0.086, 0.004, 0.139], [0.018, controllerFaceY + 0.01, 0]);
+  const stickBase = new THREE.CylinderGeometry(0.054, 0.054, 0.014, 16);
+  const stickCap = new THREE.CylinderGeometry(0.032, 0.022, 0.037, 12);
+  const faceButton = new THREE.CylinderGeometry(0.012, 0.012, 0.008, 10);
+  for (const side of [-1, 1]) {
+    const base = new THREE.Mesh(stickBase, frame);
+    const stick = new THREE.Mesh(stickCap, silver);
+    base.position.set(-0.047, controllerFaceY + 0.003, side * 0.188);
+    stick.position.set(-0.047, controllerFaceY + 0.024, side * 0.188);
+    controller.add(base, stick);
+    for (const [dx, dz] of [[0.023, 0], [-0.023, 0], [0, 0.023], [0, -0.023]]) {
+      const button = new THREE.Mesh(faceButton, red);
+      button.position.set(0.103 + dx, controllerFaceY + 0.003, side * 0.188 + dz);
+      controller.add(button);
+    }
+  }
+
+  // Park the cart beyond the bench end, outside the taped driver box.
+  const cart = new THREE.Group();
+  cart.position.set(0.04, 0, 2.3);
+  pit.add(cart);
+  for (const height of [0.24, 0.69]) {
+    box(cart, frame, [0.82, 0.068, 1.23], [0, height, 0]);
+    box(cart, dark, [0.73, 0.018, 1.14], [0, height + 0.04, 0]);
+  }
+  const casterTire = new THREE.CylinderGeometry(0.075, 0.075, 0.046, 12);
+  const casterHub = new THREE.CylinderGeometry(0.034, 0.034, 0.059, 10);
+  for (const x of [-0.31, 0.31]) {
+    for (const z of [-0.49, 0.49]) {
+      box(cart, silver, [0.055, 0.48, 0.055], [x, 0.445, z]);
+      box(cart, frame, [0.06, 0.114, 0.062], [x, 0.153, z]);
+      const wheel = new THREE.Mesh(casterTire, dark);
+      const hub = new THREE.Mesh(casterHub, silver);
+      for (const part of [wheel, hub]) {
+        part.rotation.z = Math.PI / 2;
+        part.position.set(x, 0.07, z);
+        cart.add(part);
+      }
+    }
+    box(cart, silver, [0.045, 0.25, 0.045], [x, 0.812, 0.54]);
+  }
+  box(cart, red, [0.69, 0.054, 0.059], [0, 0.93, 0.54]);
 
   const { robot, wheels, goalOutlet, goalFlipPivot, animateMechanisms, armRingPosition, hangHookPosition } = buildVexRobot();
   robot.scale.setScalar(vexRobotScale);
