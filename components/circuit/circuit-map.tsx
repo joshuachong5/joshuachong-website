@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { cmrGarage, TRACK_LENGTH, trackPoint } from "./track";
+import { circuitStopIds, circuitStops, TRACK_LENGTH, trackPoint, type CircuitStopId } from "./track";
 import styles from "./circuit.module.css";
 
 const MAP_WIDTH = 55;
@@ -48,11 +48,13 @@ function MapPreview({ distance }: { distance: number }) {
     context.strokeStyle = "#57a9f4";
     context.stroke();
 
-    const stop = mapPoint(cmrGarage.stop);
     context.fillStyle = "#f0b76b";
-    context.beginPath();
-    context.arc(stop.x, stop.y, 2.5, 0, Math.PI * 2);
-    context.fill();
+    for (const { stop } of Object.values(circuitStops)) {
+      const point = mapPoint(stop);
+      context.beginPath();
+      context.arc(point.x, point.y, 2.5, 0, Math.PI * 2);
+      context.fill();
+    }
   }, []);
 
   return (
@@ -65,11 +67,11 @@ function MapPreview({ distance }: { distance: number }) {
 
 type MapProps = {
   distance: number;
-  atGarage: boolean;
-  onVisitGarage: () => void;
+  currentStop: CircuitStopId | null;
+  onVisitStop: (id: CircuitStopId) => void;
 };
 
-export function CircuitMap({ distance, atGarage, onVisitGarage }: MapProps) {
+export function CircuitMap({ distance, currentStop, onVisitStop }: MapProps) {
   const map = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -114,19 +116,21 @@ export function CircuitMap({ distance, atGarage, onVisitGarage }: MapProps) {
         <MapPreview distance={distance} />
       </button>
       <ul id="circuit-map-content" className={styles.mapStops} hidden={!open} aria-label="Circuit stops">
-        <li>
-          <button
-            type="button"
-            aria-current={atGarage ? "location" : undefined}
-            onClick={() => {
-              onVisitGarage();
-              closeMap();
-            }}
-          >
-            <span>{cmrGarage.label}</span>
-            <span aria-hidden="true" className={styles.mapArrow}>↗</span>
-          </button>
-        </li>
+        {circuitStopIds.map((id) => (
+          <li key={id}>
+            <button
+              type="button"
+              aria-current={currentStop === id ? "location" : undefined}
+              onClick={() => {
+                onVisitStop(id);
+                closeMap();
+              }}
+            >
+              <span>{circuitStops[id].label}</span>
+              <span aria-hidden="true" className={styles.mapArrow}>↗</span>
+            </button>
+          </li>
+        ))}
       </ul>
     </aside>
   );

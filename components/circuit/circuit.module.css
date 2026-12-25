@@ -70,7 +70,7 @@
   height: 100%;
 }
 
-.run[data-open-garage] .vignette {
+.run[data-open-stop] .vignette {
   background: linear-gradient(180deg, #101c2952, transparent 25%, transparent 72%, #101821d9);
 }
 
@@ -476,7 +476,147 @@
   .exhibitMonitor:hover .monitorTooltip { visibility: visible; }
 }
 
-.run:not([data-open-garage]) .stationPanel { display: none; }
+.run:not([data-open-stop="cmr"]) .exhibitMonitor,
+.run:not([data-open-stop="vex"]) .robotTarget {
+  display: none;
+}
+
+.robotTarget {
+  cursor: pointer;
+}
+
+.robotTarget > span {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding-inline: 0.65rem;
+  transform: translateX(-50%);
+  border: 1px solid #f1b7a2;
+  border-radius: 0.35rem;
+  background: #292934;
+  color: #fff3ec;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.robotTarget:is(:hover, :focus-visible) > span {
+  background: #ffe3d6;
+  color: #42292b;
+}
+
+.robotDialog {
+  width: min(26rem, calc(100% - 2rem));
+}
+
+.bottom[hidden] { display: none; }
+
+.vexReplay {
+  position: absolute;
+  z-index: 1;
+  right: var(--side);
+  bottom: clamp(0.8rem, 3vh, 1.65rem);
+  left: var(--side);
+  width: min(32rem, 100% - 2 * var(--side));
+  margin-inline: auto;
+  padding: 0.75rem;
+  border: 1px solid #64768a;
+  border-radius: 0.6rem;
+  background: #15202cf5;
+  box-shadow: 0 8px 30px #10192645;
+}
+
+.replayHeading,
+.replayTimeline,
+.replayButtons {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.replayHeading,
+.replayTimeline {
+  justify-content: space-between;
+}
+
+.replayHeading h2 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.replayHeading p,
+.replayTimeline {
+  color: #dbe6f0;
+  font-size: 0.74rem;
+}
+
+.replayHeading a {
+  color: #b9dcff;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.replayTimeline {
+  margin: 0.55rem 0 0.4rem;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.replayTimeline input {
+  width: 100%;
+  height: 1.2rem;
+  accent-color: var(--amber);
+}
+
+.vexReplay button {
+  min-height: 2.55rem;
+  padding-inline: 0.65rem;
+  border: 1px solid #708498;
+  border-radius: 0.35rem;
+  background: #253647;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.replayButtons button:first-child {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: #20252c;
+}
+
+.redRingCount {
+  margin-left: auto;
+  color: #ffb7bd;
+  font-size: 0.73rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1000px) {
+  .vexReplay {
+    left: auto;
+    width: min(26rem, 32vw);
+    margin-inline: 0;
+  }
+}
+
+@media (max-width: 730px) {
+  .run[data-vex-replay] .map {
+    top: 0.75rem;
+    bottom: auto;
+  }
+
+  .run[data-vex-replay] .mapStops {
+    top: calc(100% + 0.45rem);
+    bottom: auto;
+  }
+}
 
 .action {
   white-space: nowrap;
@@ -497,7 +637,7 @@
   scrollbar-gutter: stable;
 }
 
-:global(html):has(.run[data-open-garage]) {
+:global(html):has(.run[data-open-stop]) {
   overflow: hidden;
   overscroll-behavior: none;
 }

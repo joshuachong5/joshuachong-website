@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
 import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
 import { SlamStation } from "./slam-station";
-import { cmrGarage, isNearGarage, leadershipColumns, projectStations, TRACK_LENGTH, trackHeading } from "./track";
+import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackHeading, type CircuitExhibitId, type CircuitStopId } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
+import { VexReplay } from "./vex-replay";
 import type { createCircuitScene } from "./scene";
 import styles from "./circuit.module.css";
+import dialogStyles from "./trajectory-station.module.css";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
@@ -30,29 +32,34 @@ export function Circuit() {
   const run = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const garageAction = useRef<HTMLButtonElement>(null);
+  const trackAction = useRef<HTMLButtonElement>(null);
   const trajectoryDialog = useRef<HTMLDialogElement>(null);
   const localizationDialog = useRef<HTMLDialogElement>(null);
   const slamDialog = useRef<HTMLDialogElement>(null);
   const leadershipDialog = useRef<HTMLDialogElement>(null);
-  const stationPanels = useRef<Partial<Record<(typeof projectStations)[number]["id"], HTMLElement | null>>>({});
+  const robotDialog = useRef<HTMLDialogElement>(null);
+  const stationPanels = useRef<Partial<Record<CircuitExhibitId, HTMLElement | null>>>({});
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
   const position = useRef(0);
-  const garageView = useRef(false);
+  const destinationView = useRef<CircuitStopId | null>(null);
 
   const [distance, setDistance] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [view, setView] = useState<"loading" | "ready" | "unavailable">("loading");
-  const [garageOpen, setGarageOpen] = useState(false);
-  const [garageVisitPending, setGarageVisitPending] = useState(false);
+  const [openStop, setOpenStop] = useState<CircuitStopId | null>(null);
+  const [pendingStop, setPendingStop] = useState<CircuitStopId | null>(null);
+  const [replayingVex, setReplayingVex] = useState(false);
 
-  const atGarage = garageOpen || isNearGarage(distance);
-  const starting = !atGarage && distance < cmrGarage.stop;
+  const currentStop = openStop ?? circuitStopIds.find((id) => isNearStop(distance, id)) ?? null;
+  const starting = !currentStop && distance < circuitStops.cmr.stop;
   const ending = distance >= TRACK_LENGTH - 0.5;
   const trackSection = starting ? "Pit entry" : ending ? "Turn 1 exit" : trackHeading(distance) > 0 ? "Turn 1" : "Pit straight";
 
-  const finishGarageVisit = useEffectEvent(() => {
-    if (garageVisitPending) lookIntoGarage(true);
+  const finishVisit = useEffectEvent((offset: number, length: number) => {
+    // The browser may round the target scroll offset to the nearest pixel.
+    if (pendingStop && Math.abs(offset - circuitStops[pendingStop].stop / TRACK_LENGTH * length) <= 1) {
+      lookIntoStop(pendingStop);
+    }
   });
 
   useEffect(() => {
@@ -65,11 +72,13 @@ export function Circuit() {
       localizationDialog.current?.close();
       slamDialog.current?.close();
       leadershipDialog.current?.close();
+      robotDialog.current?.close();
       scene.current?.destroy();
       scene.current = null;
-      garageView.current = false;
-      setGarageOpen(false);
-      setGarageVisitPending(false);
+      destinationView.current = null;
+      setOpenStop(null);
+      setPendingStop(null);
+      setReplayingVex(false);
       setView("unavailable");
     }
 
@@ -85,7 +94,7 @@ export function Circuit() {
         Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, transform });
       });
       scene.current.setPosition(position.current, true);
-      if (garageView.current) scene.current.setGarage(true, true);
+      if (destinationView.current) scene.current.setDestination(destinationView.current, true);
       setView("ready");
     }).catch(() => {
       if (!cancelled) unavailable();
@@ -106,7 +115,7 @@ export function Circuit() {
     if (!runElement || !stageElement) return;
 
     function followScroll(instant = false) {
-      if (media.matches || garageView.current || !runElement || !stageElement) return;
+      if (media.matches || destinationView.current || !runElement || !stageElement) return;
       const { start, length } = scrollRange(runElement, stageElement);
       const offset = window.scrollY - start;
       const progress = Math.max(0, Math.min(1, offset / length));
@@ -117,32 +126,31 @@ export function Circuit() {
         scene.current?.setPosition(next, instant);
       }
 
-      // The browser may round the target scroll offset to the nearest pixel.
-      if (Math.abs(offset - cmrGarage.stop / TRACK_LENGTH * length) <= 1) finishGarageVisit();
+      finishVisit(offset, length);
     }
 
     function syncMotion() {
       setReducedMotion(media.matches);
       if (media.matches) {
-        setGarageVisitPending(false);
+        setPendingStop(null);
         scene.current?.setPosition(position.current, true);
-        scene.current?.setGarage(garageView.current, true);
+        scene.current?.setDestination(destinationView.current, true);
       } else if (runElement && stageElement) {
         scrollToDistance(runElement, stageElement, position.current);
       }
     }
 
-    function cancelGarageVisit() {
-      setGarageVisitPending(false);
+    function cancelVisit() {
+      setPendingStop(null);
     }
 
     function onScrollEnd() {
       followScroll();
-      cancelGarageVisit();
+      cancelVisit();
     }
 
     function onScrollKey(event: KeyboardEvent) {
-      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) cancelGarageVisit();
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) cancelVisit();
     }
 
     const onScroll = () => followScroll();
@@ -153,8 +161,8 @@ export function Circuit() {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
     document.addEventListener("scrollend", onScrollEnd);
-    window.addEventListener("wheel", cancelGarageVisit, { passive: true });
-    window.addEventListener("pointerdown", cancelGarageVisit);
+    window.addEventListener("wheel", cancelVisit, { passive: true });
+    window.addEventListener("pointerdown", cancelVisit);
     window.addEventListener("keydown", onScrollKey);
 
     return () => {
@@ -162,28 +170,47 @@ export function Circuit() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("scrollend", onScrollEnd);
-      window.removeEventListener("wheel", cancelGarageVisit);
-      window.removeEventListener("pointerdown", cancelGarageVisit);
+      window.removeEventListener("wheel", cancelVisit);
+      window.removeEventListener("pointerdown", cancelVisit);
       window.removeEventListener("keydown", onScrollKey);
     };
   }, []);
 
   useEffect(() => {
-    if (garageOpen) garageAction.current?.focus({ preventScroll: true });
-  }, [garageOpen]);
+    if (openStop) trackAction.current?.focus({ preventScroll: true });
+  }, [openStop]);
 
-  function lookIntoGarage(open: boolean) {
-    setGarageVisitPending(false);
-    garageView.current = open;
-    setGarageOpen(open);
-    scene.current?.setGarage(open, window.matchMedia(reducedMotionQuery).matches);
+  useLayoutEffect(() => {
+    // Wait for the current interior to release the scroll lock before driving on.
+    if (!pendingStop || !run.current || !stage.current) return;
+    scrollToDistance(run.current, stage.current, circuitStops[pendingStop].stop, "smooth");
+  }, [pendingStop]);
+
+  function lookIntoStop(id: CircuitStopId | null) {
+    setPendingStop(null);
+    if (id !== "vex") setReplayingVex(false);
+    destinationView.current = id;
+    setOpenStop(id);
+    scene.current?.setDestination(id, window.matchMedia(reducedMotionQuery).matches);
+  }
+
+  function startVexReplay() {
+    robotDialog.current?.close();
+    scene.current?.setVexReplayTime(0);
+    setReplayingVex(true);
+  }
+
+  function closeVexReplay() {
+    setReplayingVex(false);
+    scene.current?.setVexReplayTime(null);
+    stationPanels.current["vex-robot"]?.focus({ preventScroll: true });
   }
 
   function returnToTrack() {
     if (!window.matchMedia(reducedMotionQuery).matches && run.current && stage.current) {
       scrollToDistance(run.current, stage.current, position.current);
     }
-    lookIntoGarage(false);
+    lookIntoStop(null);
   }
 
   function jump(next: number) {
@@ -199,34 +226,34 @@ export function Circuit() {
     scene.current?.setPosition(next, true);
   }
 
-  function visitGarage() {
-    if (garageView.current || garageVisitPending) return;
+  function visitStop(id: CircuitStopId) {
+    if (destinationView.current === id || pendingStop === id) return;
     if (view === "unavailable") {
-      jump(cmrGarage.stop);
-    } else if (isNearGarage(position.current)) {
-      lookIntoGarage(true);
+      jump(circuitStops[id].stop);
+    } else if (isNearStop(position.current, id)) {
+      lookIntoStop(id);
     } else if (window.matchMedia(reducedMotionQuery).matches) {
-      jump(cmrGarage.stop);
-      lookIntoGarage(true);
+      jump(circuitStops[id].stop);
+      lookIntoStop(id);
     } else {
-      setGarageVisitPending(true);
-      jump(cmrGarage.stop);
+      if (destinationView.current) lookIntoStop(null);
+      setPendingStop(id);
     }
   }
 
   let actionLabel: string | undefined;
   let onAction: (() => void) | undefined;
   let actionIcon = "↗";
-  if (garageOpen) {
+  if (openStop) {
     actionLabel = "Back to track";
     actionIcon = "↶";
     onAction = returnToTrack;
   } else if (starting) {
     actionLabel = "Visit CMR garage";
-    onAction = visitGarage;
-  } else if (atGarage && view === "ready") {
-    actionLabel = "Open garage";
-    onAction = () => lookIntoGarage(true);
+    onAction = () => visitStop("cmr");
+  } else if (currentStop && view === "ready") {
+    actionLabel = currentStop === "cmr" ? "Open garage" : "Visit field";
+    onAction = () => visitStop(currentStop);
   } else if (ending) {
     actionLabel = "Back to start";
     actionIcon = "↶";
@@ -238,11 +265,13 @@ export function Circuit() {
       ref={run}
       className={styles.run}
       aria-labelledby="circuit-title"
-      data-open-garage={garageOpen ? "cmr" : undefined}
+      data-open-stop={openStop ?? undefined}
+      data-vex-replay={replayingVex || undefined}
       onKeyDown={(event) => {
-        if (!garageOpen || event.defaultPrevented || event.key !== "Escape") return;
+        if (!openStop || event.defaultPrevented || event.key !== "Escape") return;
         event.preventDefault();
-        returnToTrack();
+        if (replayingVex) closeVexReplay();
+        else returnToTrack();
       }}
     >
       <div ref={stage} className={styles.stage} data-view={view} data-driving={!starting}>
@@ -252,11 +281,13 @@ export function Circuit() {
             ref={canvas}
             className={styles.scene}
             onPointerMove={(event) => {
-              const hit = !garageOpen && scene.current?.hitsGarage(event.clientX, event.clientY);
+              const hit = !openStop && scene.current?.hitDestination(event.clientX, event.clientY);
               event.currentTarget.style.cursor = hit ? "pointer" : "";
             }}
             onClick={(event) => {
-              if (!garageOpen && scene.current?.hitsGarage(event.clientX, event.clientY)) visitGarage();
+              if (openStop) return;
+              const hit = scene.current?.hitDestination(event.clientX, event.clientY);
+              if (hit) visitStop(hit);
             }}
           />
         </div>
@@ -273,7 +304,7 @@ export function Circuit() {
           </p>
         </div>
 
-        <CircuitMap distance={distance} atGarage={atGarage} onVisitGarage={visitGarage} />
+        <CircuitMap distance={distance} currentStop={currentStop} onVisitStop={visitStop} />
 
         {projectStations.map(({ id, sign }) => {
           const title = sign.join(" ");
@@ -315,26 +346,46 @@ export function Circuit() {
           );
         })}
 
-        {garageOpen && (
+        <button
+          ref={(element) => { stationPanels.current["vex-robot"] = element; }}
+          type="button"
+          className={`${styles.stationPanel} ${styles.robotTarget}`}
+          hidden
+          aria-label="View VEX robot"
+          aria-haspopup="dialog"
+          onClick={() => robotDialog.current?.showModal()}
+        >
+          <span aria-hidden="true">View robot <span>↗</span></span>
+        </button>
+
+        {openStop === "cmr" && (
           <ul className="sr-only" aria-label="Garage project stations">
             {projectStations.map((station) => <li key={station.id}>{station.sign.join(" ")}</li>)}
           </ul>
         )}
 
-        <div className={styles.bottom}>
+        {replayingVex && (
+          <VexReplay
+            autoPlay={!reducedMotion}
+            onTimeChange={(time) => scene.current?.setVexReplayTime(time)}
+            onStop={closeVexReplay}
+          />
+        )}
+
+        <div className={styles.bottom} hidden={replayingVex}>
           <div className={styles.location}>
-            <p className={styles.locationLabel}>{garageOpen ? "Inside the garage" : atGarage ? "Pit stop" : "Circuit position"}</p>
-            <p className={styles.locationName}>{atGarage ? cmrGarage.label : trackSection}</p>
-            <div className={styles.progress} role="progressbar" aria-label="Progress through the pit straight" aria-valuenow={Math.round(distance / TRACK_LENGTH * 100)}>
+            <p className={styles.locationLabel}>{openStop ? circuitStops[openStop].interior : currentStop ? "Pit stop" : "Circuit position"}</p>
+            <p className={styles.locationName}>{currentStop ? circuitStops[currentStop].label : trackSection}</p>
+            <div className={styles.progress} role="progressbar" aria-label="Progress through the circuit" aria-valuenow={Math.round(distance / TRACK_LENGTH * 100)}>
               <span style={{ width: `${distance / TRACK_LENGTH * 100}%` }} />
             </div>
           </div>
 
           <div className={styles.actions}>
             {view === "unavailable" && <p className={styles.viewStatus} role="status">3D view unavailable. Explore with the map.</p>}
-            {garageVisitPending && <p className={styles.viewStatus} role="status">Driving to CMR garage</p>}
-            {actionLabel && !garageVisitPending && (
-              <button ref={garageAction} type="button" className={styles.action} onClick={onAction}>
+            {pendingStop && <p className={styles.viewStatus} role="status">Driving to {circuitStops[pendingStop].shortName}</p>}
+            {actionLabel && !pendingStop && (
+              <button ref={trackAction} type="button" className={styles.action} onClick={onAction}>
                 {actionLabel} <span aria-hidden="true">{actionIcon}</span>
               </button>
             )}
@@ -345,6 +396,22 @@ export function Circuit() {
       <LocalizationStation dialogRef={localizationDialog} />
       <SlamStation dialogRef={slamDialog} />
       <LeadershipStation dialogRef={leadershipDialog} />
+      <dialog
+        ref={robotDialog}
+        className={`${dialogStyles.station} ${styles.robotDialog}`}
+        aria-labelledby="vex-robot-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") event.stopPropagation();
+        }}
+      >
+        <div className={dialogStyles.header}>
+          <h2 id="vex-robot-title">955R</h2>
+          <form method="dialog">
+            <button type="submit" className={dialogStyles.close}>Back to field</button>
+          </form>
+        </div>
+        <button type="button" className={styles.action} onClick={startVexReplay}>Replay autonomous routine</button>
+      </dialog>
     </main>
   );
 }
