@@ -26,6 +26,35 @@
 .intro strong { color: #f4f7fa; }
 .section a { color: #9edcff; text-underline-offset: 0.15em; text-decoration: underline; }
 
+.photos { margin-bottom: 1.25rem; }
+.photos summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid #546b7d;
+  border-radius: 0.36rem;
+  color: #e3edf5;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.photos summary:hover, .photos[open] summary { background: #2b4050; }
+
+.photoGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 16fr) minmax(0, 9fr);
+  gap: 0.7rem;
+  margin-top: 0.7rem;
+}
+.photoGrid figure {
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 0.55rem;
+  background: var(--panel);
+}
+.photoGrid img { display: block; width: 100%; height: auto; }
+.photoGrid figcaption { padding: 0.55rem 0.75rem; color: var(--body); font-size: 0.8rem; }
+
 .section { padding-top: 1.45rem; border-top: 1px solid var(--edge); margin-top: 0.75rem; }
 .section + .section { margin-top: 1.7rem; }
 .section h3 { margin-bottom: 0.38rem; font-size: clamp(1.18rem, 3vw, 1.52rem); font-weight: 760; letter-spacing: -0.02em; }
@@ -100,4 +129,5 @@
 @media (max-width: 700px) {
   .demoGrid { grid-template-columns: 1fr; }
   .controllers { grid-template-columns: 1fr; }
+  .photoGrid { grid-template-columns: 1fr; }
 }

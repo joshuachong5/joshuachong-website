@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { RefObject } from "react";
 import { VexPursuitDemo } from "./vex-pursuit-demo";
 import circuit from "./circuit.module.css";
@@ -46,6 +47,19 @@ export function VexExhibit({ dialogRef, open, onClose, onReplay }: Props) {
         <button type="button" className={circuit.action} onClick={onReplay}>Replay autonomous routine</button>
       </div>
       {open && <>
+        <details className={styles.photos}>
+          <summary>Team photos</summary>
+          <div className={styles.photoGrid}>
+            <figure>
+              <Image src="/vex/955r-2023-24-robot.webp" alt="Team 955R’s robot with blue number plates beside a silver Tournament Champion trophy" width={1440} height={1080} unoptimized />
+              <figcaption>2023–24 Over Under robot with its Vaughn College Tournament Champion trophy</figcaption>
+            </figure>
+            <figure>
+              <Image src="/vex/955r-high-stakes-robot.webp" alt="Team 955R’s High Stakes robot on its equipment case beside the JFK Robotics trophy" width={1080} height={1440} unoptimized />
+              <figcaption>2024–25 High Stakes robot with its JFK Robotics Tournament Champion trophy</figcaption>
+            </figure>
+          </div>
+        </details>
         <section className={styles.section} aria-labelledby="vex-pid-title">
           <h3 id="vex-pid-title">Three PID controllers</h3>
           <p>PID stands for proportional, integral, and derivative. It adjusts motor power based on the gap between the target and the sensor reading. The proportional term responds to the current error, the integral term builds up correction for error that persists, and the derivative term reacts to how quickly the error changes to help prevent overshoot.</p>
