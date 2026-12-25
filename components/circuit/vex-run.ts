@@ -60,7 +60,7 @@ const farBlueGoal = 3;
 const farBlueCorner = [-3.28, 3.31] as const;
 const farGoalPushStart = 53.95;
 const farGoalPushEnd = 56.64;
-export const vexLadyBrownPivot = [-0.24, 1.144, 0] as const;
+export const vexWallStakeArmPivot = [-0.24, 1.144, 0] as const;
 export const vexHang = {
   openStart: farGoalPushEnd,
   reverseStart: 57.12,
@@ -251,7 +251,7 @@ const farGoalPushDrive = (pushStartX - pushEndX) * pushCos + (pushEndZ - pushSta
 
 // The near ladder face is square to a 45-degree heading. The hook seat
 // reaches the bar while the chassis stays outside the ladder.
-const hangHookReach = (vexLadyBrownPivot[0] + vexHang.hookSeat[0] * Math.cos(vexHang.angle)
+const hangHookReach = (vexWallStakeArmPivot[0] + vexHang.hookSeat[0] * Math.cos(vexHang.angle)
   - vexHang.hookSeat[1] * Math.sin(vexHang.angle)) * vexRobotScale;
 const hangReverse = 0.88 + hangHookReach - (pushEndZ - pushEndX) / Math.SQRT2;
 
@@ -400,7 +400,7 @@ const timedTransfers = transferCues.flatMap((cue) => {
   return [{ ...cue, slot, contact, pickup, pullEnd, liftStart, intakeEnd, score }];
 });
 
-// Lady Brown holds its ring until the slower intake finishes the paired score.
+// The wall-stake arm holds its ring until the slower intake finishes the paired score.
 export const vexRingTransfers = timedTransfers.map((transfer) => {
   if (transfer.pairedRing === undefined) return transfer;
   const partner = timedTransfers.find(({ ring }) => ring === transfer.pairedRing);
@@ -465,7 +465,7 @@ export const vexRunChapters = [
   { time: 17.95, label: "Cross to the right goal parallel to the wall" },
   { time: 19.38, label: "Turn and back into the right goal" },
   ...goalChapters.map(({ time, label }) => ({ time: time + secondGoalOffset, label })),
-  { time: blueRingApproachStart, label: "Drive parallel to the wall and load Lady Brown" },
+  { time: blueRingApproachStart, label: "Drive parallel to the wall and load the wall-stake arm" },
   { time: 38.61, label: "Turn clockwise and pick up the second ring" },
   { time: middleGoalReverseStart, label: "Hold the ring in the intake while backing into the middle goal" },
   { time: middleGoalReverseEnd, label: "Turn counterclockwise to face the blue wall stake" },
@@ -476,7 +476,7 @@ export const vexRunChapters = [
   { time: 51.12, label: "Turn counterclockwise and back the goal into the corner" },
   { time: third.release, label: "Pull straight out and line up with the far goal" },
   { time: farGoalPushStart, label: "Push the far goal into the corner" },
-  { time: farGoalPushEnd, label: "Turn toward the ladder and open Lady Brown" },
-  { time: vexHang.reverseStart, label: "Reverse to the bar with Lady Brown locked" },
+  { time: farGoalPushEnd, label: "Turn toward the ladder and open the wall-stake arm" },
+  { time: vexHang.reverseStart, label: "Reverse to the bar with the wall-stake arm locked" },
   { time: vexHang.latch, label: "Catch the bar and swing into a passive hang" },
 ] as const;

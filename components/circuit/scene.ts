@@ -935,11 +935,6 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   const { robot, wheels, goalOutlet, goalFlipPivot, animateMechanisms, armRingPosition, hangHookPosition } = buildVexRobot();
   robot.scale.setScalar(vexRobotScale);
   pavilion.add(robot);
-  const robotTarget = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.45), frame);
-  robotTarget.visible = false;
-  const start = vexPose(0);
-  mountPanel(pavilion, robotTarget, center + start.x - 0.44 * vexRobotScale, fieldY + 0.67 * vexRobotScale);
-  robotTarget.position.z = start.z;
 
   const wallStakes = {
     red: new THREE.Vector3(center, 0.81 + wallStakeRise, -3.46),
@@ -1130,7 +1125,7 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   }
 
   setRun(null);
-  return { hotspots: [sign], robotTarget, setRun };
+  return { hotspots: [sign], setRun };
 }
 
 function buildBackdrop(scene: THREE.Scene) {
@@ -1300,19 +1295,18 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     camera.lookAt(lookAt);
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    const settled = destinationProgress === 1 && insideDestination;
-    if (settled || panelsProjected) {
+    const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
+    if (garageSettled || panelsProjected) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
       for (const [id, title] of garage.titles) {
-        const projection = settled && destination === "cmr" ? projectPanel(garage.screens[id], camera, viewport) : null;
+        const projection = garageSettled ? projectPanel(garage.screens[id], camera, viewport) : null;
         onPanelProjection(id, projection);
         // In-world titles remain visible through camera motion and respect scene occlusion.
         title.visible = !projection;
       }
-      onPanelProjection("vex-robot", settled && destination === "vex" && !replayActive ? projectPanel(competition.robotTarget, camera, viewport) : null);
     }
-    panelsProjected = settled;
+    panelsProjected = garageSettled;
     renderer.render(scene, camera);
   }
 

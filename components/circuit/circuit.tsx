@@ -8,10 +8,10 @@ import { LocalizationStation } from "./localization-station";
 import { SlamStation } from "./slam-station";
 import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackHeading, type CircuitExhibitId, type CircuitStopId } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
+import { VexExhibit } from "./vex-exhibit";
 import { VexReplay } from "./vex-replay";
 import type { createCircuitScene } from "./scene";
 import styles from "./circuit.module.css";
-import dialogStyles from "./trajectory-station.module.css";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
@@ -38,6 +38,7 @@ export function Circuit() {
   const slamDialog = useRef<HTMLDialogElement>(null);
   const leadershipDialog = useRef<HTMLDialogElement>(null);
   const robotDialog = useRef<HTMLDialogElement>(null);
+  const vexExhibitAction = useRef<HTMLButtonElement>(null);
   const stationPanels = useRef<Partial<Record<CircuitExhibitId, HTMLElement | null>>>({});
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
   const position = useRef(0);
@@ -48,6 +49,7 @@ export function Circuit() {
   const [view, setView] = useState<"loading" | "ready" | "unavailable">("loading");
   const [openStop, setOpenStop] = useState<CircuitStopId | null>(null);
   const [pendingStop, setPendingStop] = useState<CircuitStopId | null>(null);
+  const [robotExhibitOpen, setRobotExhibitOpen] = useState(false);
   const [replayingVex, setReplayingVex] = useState(false);
 
   const currentStop = openStop ?? circuitStopIds.find((id) => isNearStop(distance, id)) ?? null;
@@ -203,7 +205,7 @@ export function Circuit() {
   function closeVexReplay() {
     setReplayingVex(false);
     scene.current?.setVexReplayTime(null);
-    stationPanels.current["vex-robot"]?.focus({ preventScroll: true });
+    requestAnimationFrame(() => vexExhibitAction.current?.focus({ preventScroll: true }));
   }
 
   function returnToTrack() {
@@ -346,18 +348,6 @@ export function Circuit() {
           );
         })}
 
-        <button
-          ref={(element) => { stationPanels.current["vex-robot"] = element; }}
-          type="button"
-          className={`${styles.stationPanel} ${styles.robotTarget}`}
-          hidden
-          aria-label="View VEX robot"
-          aria-haspopup="dialog"
-          onClick={() => robotDialog.current?.showModal()}
-        >
-          <span aria-hidden="true">View robot <span>↗</span></span>
-        </button>
-
         {openStop === "cmr" && (
           <ul className="sr-only" aria-label="Garage project stations">
             {projectStations.map((station) => <li key={station.id}>{station.sign.join(" ")}</li>)}
@@ -374,6 +364,21 @@ export function Circuit() {
 
         <div className={styles.bottom} hidden={replayingVex}>
           <div className={styles.location}>
+            {openStop === "vex" && (
+              <button
+                ref={vexExhibitAction}
+                type="button"
+                className={`${styles.action} ${styles.exhibitAction}`}
+                aria-haspopup="dialog"
+                aria-controls="vex-exhibit"
+                onClick={() => {
+                  robotDialog.current?.showModal();
+                  setRobotExhibitOpen(true);
+                }}
+              >
+                Open exhibit <span aria-hidden="true">↗</span>
+              </button>
+            )}
             <p className={styles.locationLabel}>{openStop ? circuitStops[openStop].interior : currentStop ? "Pit stop" : "Circuit position"}</p>
             <p className={styles.locationName}>{currentStop ? circuitStops[currentStop].label : trackSection}</p>
             <div className={styles.progress} role="progressbar" aria-label="Progress through the circuit" aria-valuenow={Math.round(distance / TRACK_LENGTH * 100)}>
@@ -396,22 +401,7 @@ export function Circuit() {
       <LocalizationStation dialogRef={localizationDialog} />
       <SlamStation dialogRef={slamDialog} />
       <LeadershipStation dialogRef={leadershipDialog} />
-      <dialog
-        ref={robotDialog}
-        className={`${dialogStyles.station} ${styles.robotDialog}`}
-        aria-labelledby="vex-robot-title"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") event.stopPropagation();
-        }}
-      >
-        <div className={dialogStyles.header}>
-          <h2 id="vex-robot-title">955R</h2>
-          <form method="dialog">
-            <button type="submit" className={dialogStyles.close}>Back to field</button>
-          </form>
-        </div>
-        <button type="button" className={styles.action} onClick={startVexReplay}>Replay autonomous routine</button>
-      </dialog>
+      <VexExhibit dialogRef={robotDialog} open={robotExhibitOpen} onClose={() => setRobotExhibitOpen(false)} onReplay={startVexReplay} />
     </main>
   );
 }

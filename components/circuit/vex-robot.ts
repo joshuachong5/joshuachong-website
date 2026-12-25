@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { rearClampOffset, vexHang, vexIntakeSpeed, vexLadyBrownPivot, vexRingRadius, vexRobotScale } from "./vex-run";
+import { rearClampOffset, vexHang, vexIntakeSpeed, vexWallStakeArmPivot, vexRingRadius, vexRobotScale } from "./vex-run";
 
 export function buildVexRobot() {
   const robot = new THREE.Group();
@@ -266,12 +266,12 @@ export function buildVexRobot() {
   // The raised pivot lets the fork sit flat at the existing conveyor handoff.
   const forkSeat = new THREE.Vector3(0.482, 0.053, 0);
   const armAxis = new THREE.Vector3(0, 0, 1);
-  const ladyBrown = new THREE.Group();
-  ladyBrown.position.set(...vexLadyBrownPivot);
-  robot.add(ladyBrown);
+  const wallStakeArm = new THREE.Group();
+  wallStakeArm.position.set(...vexWallStakeArmPivot);
+  robot.add(wallStakeArm);
   const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.76, 12), steel);
   pivot.rotation.x = Math.PI / 2;
-  ladyBrown.add(pivot);
+  wallStakeArm.add(pivot);
   const pivotGear = new THREE.CylinderGeometry(0.091, 0.091, 0.026, 24);
   const jawShape = new THREE.Shape();
   jawShape.moveTo(-0.10, -0.055);
@@ -302,29 +302,29 @@ export function buildVexRobot() {
   for (const side of [-1, 1]) {
     const railZ = side * (ringOuterRadius + 0.035);
     const guideZ = side * guideOffset;
-    channel([0.015, 0, railZ], [forkSeat.x - 0.095, 0, railZ], 0.061, ladyBrown);
-    channel([forkSeat.x - 0.155, 0.002, railZ], [forkSeat.x - 0.015, forkSeat.y, railZ], 0.044, ladyBrown);
+    channel([0.015, 0, railZ], [forkSeat.x - 0.095, 0, railZ], 0.061, wallStakeArm);
+    channel([forkSeat.x - 0.155, 0.002, railZ], [forkSeat.x - 0.015, forkSeat.y, railZ], 0.044, wallStakeArm);
     const hubGear = new THREE.Mesh(pivotGear, red);
     hubGear.position.z = side * 0.285;
     hubGear.rotation.x = Math.PI / 2;
-    ladyBrown.add(hubGear);
+    wallStakeArm.add(hubGear);
     for (let i = 0; i < 16; i += 1) {
       const angle = i * Math.PI / 8;
       const edge = new THREE.Mesh(tooth, red);
       edge.position.set(Math.cos(angle) * 0.093, Math.sin(angle) * 0.093, side * 0.285);
       edge.rotation.z = angle;
-      ladyBrown.add(edge);
+      wallStakeArm.add(edge);
     }
-    channel([0.035, 0.19, side * 0.43], [ladyBrown.position.x, ladyBrown.position.y, side * 0.355], 0.073);
-    block(dark, 0.18, 0.107, 0.11, ladyBrown.position.x, ladyBrown.position.y - 0.08, side * 0.187);
+    channel([0.035, 0.19, side * 0.43], [wallStakeArm.position.x, wallStakeArm.position.y, side * 0.355], 0.073);
+    block(dark, 0.18, 0.107, 0.11, wallStakeArm.position.x, wallStakeArm.position.y - 0.08, side * 0.187);
     const jaw = new THREE.Mesh(jawGeometry, dark);
     jaw.position.set(forkSeat.x - 0.025, 0.026, guideZ);
-    ladyBrown.add(jaw);
+    wallStakeArm.add(jaw);
     const hook = new THREE.Mesh(hookGeometry, aluminum);
     hook.position.copy(hangSeat);
     hook.position.z = guideZ;
     hook.rotation.z = -vexHang.angle;
-    ladyBrown.add(hook);
+    wallStakeArm.add(hook);
   }
 
   const plate = document.createElement("canvas");
@@ -367,7 +367,7 @@ export function buildVexRobot() {
       piston.quaternion.copy(cylinder.quaternion);
       piston.scale.y = pistonLength;
     }
-    ladyBrown.rotation.z = armAngle;
+    wallStakeArm.rotation.z = armAngle;
     const conveyorTime = intakeTime * vexIntakeSpeed;
     intakeShaft.rotation.z = conveyorTime * 28;
     const offset = (conveyorTime * 6) % 1;
@@ -387,8 +387,8 @@ export function buildVexRobot() {
     goalOutlet,
     goalFlipPivot,
     animateMechanisms,
-    hangHookPosition: hangSeat.clone().applyAxisAngle(armAxis, vexHang.angle).add(ladyBrown.position),
-    armRingPosition: (position: THREE.Vector3, angle = ladyBrown.rotation.z) =>
-      position.copy(forkSeat).applyAxisAngle(armAxis, angle).add(ladyBrown.position),
+    hangHookPosition: hangSeat.clone().applyAxisAngle(armAxis, vexHang.angle).add(wallStakeArm.position),
+    armRingPosition: (position: THREE.Vector3, angle = wallStakeArm.rotation.z) =>
+      position.copy(forkSeat).applyAxisAngle(armAxis, angle).add(wallStakeArm.position),
   };
 }

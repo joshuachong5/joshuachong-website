@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { vexRunChapters, vexRunDuration } from "./vex-run";
 import styles from "./circuit.module.css";
 
-// Match the first goal score, Lady Brown handoff, wall score, and row pickup
+// Match the first goal score, wall-stake arm handoff, wall score, and row pickup
 // in the 27–35 s clip. The original robot and model take different times
 // between those events.
 const comparisonSync = [
@@ -100,7 +100,7 @@ export function VexReplay({ autoPlay, onTimeChange, onStop }: Props) {
         <div className={styles.replayHeading}>
           <div>
             <h2>Autonomous skills replay</h2>
-            <p>Our autonomous routine helped 955R place in the top 150 worldwide in VEX Robot Skills.</p>
+            <p>Team 955R’s one-minute autonomous skills routine from the 2024–25 season.</p>
           </div>
           <button type="button" onClick={onStop}>Back to field</button>
         </div>
