@@ -880,6 +880,7 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   const redRings = skillsRedRings.map((point) => ring(point?.[0] ?? 0, fieldY + 0.034, point?.[1] ?? 0, red));
   const blueStackHeight = ringThickness * 1.5;
   const blueStackFallDuration = 0.58;
+  const blueRingMotions = cornerRings.map(({ motion }) => motion);
   const blueStacks = blueStackBases.flatMap((under) => {
     const [x, z] = skillsRedRings[under]!;
     const mesh = ring(x, fieldY + blueStackHeight, z, blue);
@@ -908,7 +909,9 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
       clearChassis: true,
       stackBase: under,
       deflection: { x: dx, z: dz, duration: blueStackFallDuration },
+      otherBlueRings: blueRingMotions,
     });
+    blueRingMotions.push(motion);
     return [{ mesh, rollAxis, release, motion }];
   });
 
@@ -959,6 +962,8 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   const latchedHook = hangHookPosition.clone().multiplyScalar(vexRobotScale);
   const barRise = vexHang.barHeight - latchedHook.y;
   const liftOffset = new THREE.Vector3();
+  const emptyArmAngle = -0.56;
+  const wallArmSwing = 2.78;
   const flipAngle = (time: number, score: number) =>
     -Math.PI * THREE.MathUtils.smoothstep(time, score - goalDropDuration - goalFlipDuration, score - goalDropDuration);
   const wallDropStart = (intakeEnd: number, score: number, approachEnd = 0) =>
@@ -1009,21 +1014,24 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
       }
       clampClosure = Math.max(clampClosure, closure);
     });
-    const wallTransfer = vexRingTransfers.find(({ destination, score }) => destination.kind === "wall" && score > 0 && elapsed >= score - 0.9 && elapsed <= score + 0.53);
-    let armExtension = 0;
+    const wallTransfer = vexRingTransfers.find(({ destination, armRaiseStart = 0, score }) =>
+      destination.kind === "wall" && elapsed >= armRaiseStart && elapsed <= score + 0.53);
+    let armAngle = emptyArmAngle;
     if (wallTransfer?.destination.kind === "wall") {
-      const { score, intakeEnd, wallApproachEnd, destination: { wall } } = wallTransfer;
+      const { score, armRaiseStart, intakeEnd, wallApproachEnd, destination: { wall } } = wallTransfer;
       const reach = wall === "opposite" || wall === "audience" ? 0.65 : 1;
+      const receive = armRaiseStart === undefined ? 1 : THREE.MathUtils.smoothstep(elapsed, armRaiseStart, armRaiseStart + 0.35);
       const raise = THREE.MathUtils.smoothstep(elapsed, score - 0.9, score - 0.24);
       const followThrough = THREE.MathUtils.smoothstep(elapsed, wallDropStart(intakeEnd, score, wallApproachEnd), score);
       const retract = THREE.MathUtils.smoothstep(elapsed, score + 0.05, score + 0.53);
       // Keep the fork high over the stake, then swing a little farther down as the ring lands.
-      armExtension = (raise * reach + 0.045 * followThrough) * (1 - retract);
+      const scoringAngle = wallArmSwing * (raise * reach + 0.045 * followThrough);
+      armAngle = THREE.MathUtils.lerp(emptyArmAngle, scoringAngle, receive * (1 - retract));
     }
-    const hangArmAngle = elapsed >= vexHang.openStart
-      ? vexHang.angle * THREE.MathUtils.smoothstep(elapsed, vexHang.openStart, vexHang.reverseStart)
-      : undefined;
-    const armAngle = animateMechanisms(vexIntakeTime(elapsed), clampClosure, armExtension, hangArmAngle);
+    if (elapsed >= vexHang.openStart) {
+      armAngle = THREE.MathUtils.lerp(emptyArmAngle, vexHang.angle, THREE.MathUtils.smoothstep(elapsed, vexHang.openStart, vexHang.reverseStart));
+    }
+    animateMechanisms(vexIntakeTime(elapsed), clampClosure, armAngle);
     // The beveled hooks ride up onto the bar. Once caught, the locked arm
     // and chassis swing together around the stationary contact points.
     robot.position.y += barRise * THREE.MathUtils.smoothstep(elapsed, vexHang.latch - 0.06, vexHang.latch);
@@ -1061,16 +1069,15 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
         else mesh.quaternion.identity();
         continue;
       }
-      if (destination.kind === "wall") armRingPosition(workPoint).multiplyScalar(vexRobotScale);
+      const lift = contact ? THREE.MathUtils.smoothstep(elapsed, liftStart, intakeEnd) : 1;
+      const handoff = THREE.MathUtils.smoothstep(lift, 0.76, 1);
+      if (destination.kind === "wall") armRingPosition(workPoint).multiplyScalar(vexRobotScale).lerp(discharge, 1 - handoff);
       else workPoint.copy(discharge);
-      let lift = 1;
       if (contact) {
         const pull = THREE.MathUtils.smoothstep(elapsed, pickup, pullEnd);
-        lift = THREE.MathUtils.smoothstep(elapsed, liftStart, intakeEnd);
         floorPoint.set(contact.x, 0.034, contact.z);
         workPoint.lerp(intake, 1 - lift).lerp(floorPoint, 1 - pull);
       }
-      const handoff = THREE.MathUtils.smoothstep(lift, 0.76, 1);
       const conveyorAngle = conveyorSlope * THREE.MathUtils.smoothstep(lift, 0, 0.20) * (1 - handoff);
       workPoint.applyAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw).add(robot.position);
       mesh.position.copy(workPoint);

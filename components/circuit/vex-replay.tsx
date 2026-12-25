@@ -94,7 +94,7 @@ export function VexReplay({ autoPlay, onTimeChange, onStop }: Props) {
           playsInline
           onLoadedMetadata={(event) => syncComparison(event.currentTarget, time, playing)}
         />
-        <figcaption>955R footage <span>0:27–0:35</span></figcaption>
+        <figcaption>955R footage</figcaption>
       </figure>
       <section className={styles.vexReplay} aria-label="Autonomous replay">
         <div className={styles.replayHeading}>

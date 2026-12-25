@@ -7,7 +7,6 @@ export function buildVexRobot() {
   const dark = new THREE.MeshStandardMaterial({ color: 0x1b2228, roughness: 0.8 });
   const roller = new THREE.MeshStandardMaterial({ color: 0x788084, roughness: 0.64 });
   const red = new THREE.MeshStandardMaterial({ color: 0xaa172a, roughness: 0.53 });
-  const orange = new THREE.MeshStandardMaterial({ color: 0xee7839, roughness: 0.7 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0xecebe4, roughness: 0.68 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x59646e, metalness: 0.34, roughness: 0.38 });
 
@@ -20,6 +19,11 @@ export function buildVexRobot() {
 
   const block = (material: THREE.Material, width: number, height: number, depth: number, x: number, y: number, z: number) =>
     add(new THREE.BoxGeometry(width, height, depth), material, x, y, z);
+
+  const cable = (points: readonly THREE.Vector3Tuple[], material: THREE.Material, radius = 0.009) => {
+    const path = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    add(new THREE.TubeGeometry(path, 16, radius, 5, false), material, 0, 0, 0);
+  };
 
   const channel = (start: THREE.Vector3Tuple, end: THREE.Vector3Tuple, height = 0.068, parent: THREE.Object3D = robot) => {
     const a = new THREE.Vector3(...start);
@@ -68,22 +72,24 @@ export function buildVexRobot() {
   const bolt = new THREE.CylinderGeometry(0.016, 0.016, 0.012, 6);
   const wheels: THREE.Group[] = [];
   const sprockets: THREE.Group[] = [];
+  const intakeHalfWidth = 0.19;
+  const beltStart = new THREE.Vector3(-0.4, 0.16, 0);
+  const beltEnd = new THREE.Vector3(0.18, 1.015, 0);
+  const beltCenter = beltStart.clone().lerp(beltEnd, 0.5);
+  const beltAngle = -Math.atan2(beltEnd.x - beltStart.x, beltEnd.y - beltStart.y);
   for (const side of [-1, 1]) {
     const z = side * 0.408;
+    const gearZ = side * intakeHalfWidth;
     channel([-0.49, 0.173, z], [0.49, 0.173, z]);
-    channel([-0.32, 0.23, z * 0.73], [0.22, 1.105, z * 0.74], 0.088);
-    channel([0.41, 0.20, z * 0.83], [0.21, 1.105, z * 0.74]);
-    channel([-0.39, 0.38, z * 0.88], [0.29, 0.66, z * 0.89]);
+    channel([-0.36, 0.22, gearZ], [beltEnd.x, beltEnd.y, gearZ], 0.060);
     channel([-0.36, 0.24, z * 0.88], [-0.11, 0.74, z * 0.92]);
     channel([-0.52, 0.145, z], [0.47, 0.145, z], 0.088);
-    channel([-0.31, 0.27, z * 0.75], [0.26, 1.12, z * 0.75], 0.089);
-    channel([-0.41, 0.47, z * 0.79], [0.41, 0.77, z * 0.84]);
-    block(steel, 0.093, 0.15, 0.042, 0.15, 0.88, z * 0.9).rotation.z = -0.38;
-    for (const [x, y, offset] of [[-0.36, 0.163, 1.08], [0.37, 0.163, 1.08], [0.18, 0.94, 0.93], [-0.27, 0.40, 0.86], [0.34, 0.56, 0.93]]) {
+    block(steel, 0.074, 0.114, 0.036, 0.13, 0.88, gearZ).rotation.z = -0.38;
+    for (const [x, y, offset] of [[-0.36, 0.163, 1.08], [0.37, 0.163, 1.08], [-0.27, 0.40, 0.86], [0.34, 0.56, 0.93]]) {
       add(bolt, steel, x, y, z * offset).rotation.x = Math.PI / 2;
     }
-    block(dark, 0.13, 0.18, 0.085, 0.135, 0.95, z * 0.83).rotation.z = -0.49;
-    block(orange, 0.37, 0.012, 0.014, -0.032, 0.398, z * 0.85).rotation.z = -0.73;
+    add(bolt, steel, 0.13, 0.94, gearZ).rotation.x = Math.PI / 2;
+    block(dark, 0.10, 0.133, 0.068, 0.12, 0.93, gearZ).rotation.z = -0.49;
     block(plastic, 0.045, 0.13, 0.25, 0.505, 0.13, side * 0.219).rotation.z = -0.28;
     for (const x of [-0.33, 0, 0.33]) {
       const wheel = new THREE.Group();
@@ -106,10 +112,10 @@ export function buildVexRobot() {
         wheel.add(barrel);
       }
     }
-    for (const [x, y] of [[0.22, 1.105], [-0.13, 0.91], [-0.42, 0.21]] as const) {
-      const gearZ = z * 0.77;
+    for (const [x, y] of [[beltEnd.x, beltEnd.y], [-0.13, 0.84], [-0.42, 0.19]] as const) {
       const sprocket = new THREE.Group();
       sprocket.position.set(x, y, gearZ);
+      sprocket.scale.setScalar(0.76);
       robot.add(sprocket);
       sprockets.push(sprocket);
       const core = new THREE.Mesh(gearCore, red);
@@ -127,34 +133,37 @@ export function buildVexRobot() {
       }
     }
   }
-  channel([0.22, 1.095, -0.345], [0.22, 1.095, 0.345]);
-  channel([-0.13, 0.91, -0.34], [-0.13, 0.91, 0.34]);
-  channel([-0.38, 0.45, -0.34], [-0.38, 0.45, 0.34]);
+  channel([beltEnd.x, beltEnd.y - 0.01, -0.21], [beltEnd.x, beltEnd.y - 0.01, 0.21], 0.047);
+  channel([-0.13, 0.83, -0.205], [-0.13, 0.83, 0.205], 0.047);
+  channel([-0.38, 0.43, -0.205], [-0.38, 0.43, 0.205], 0.047);
 
   const goalOutlet = new THREE.Vector3(0.24, 1.13, 0);
   const goalFlipPivot = goalOutlet.clone();
   goalFlipPivot.x += 0.15;
+  for (const side of [-1, 1]) {
+    channel([beltEnd.x, beltEnd.y, side * intakeHalfWidth], [goalOutlet.x, goalOutlet.y, side * 0.17], 0.036);
+  }
 
   // Two chain runs and cleats are visible through the open intake frame.
-  for (const offset of [-0.112, 0.112]) {
-    block(dark, 0.036, 1.03, 0.033, -0.045, 0.62, offset).rotation.z = -0.53;
+  for (const offset of [-0.08, 0.08]) {
+    block(dark, 0.028, beltStart.distanceTo(beltEnd), 0.025, beltCenter.x, beltCenter.y, offset).rotation.z = beltAngle;
   }
-  const cleats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.054, 0.013, 0.235), roller, 15);
+  const cleats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.050, 0.013, 0.17), roller, 15);
   cleats.frustumCulled = false;
   robot.add(cleats);
   const link = new THREE.Object3D();
-  link.rotation.z = -0.53;
+  link.rotation.z = beltAngle;
   // The front intake shaft carries four rubber flywheels with red hubs.
   const intakeShaft = new THREE.Group();
   intakeShaft.position.set(-0.454, 0.14, 0);
   robot.add(intakeShaft);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.74, 10), steel);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.54, 10), steel);
   shaft.rotation.x = Math.PI / 2;
   intakeShaft.add(shaft);
-  const flywheelCore = new THREE.CylinderGeometry(0.068, 0.068, 0.074, 16);
-  const flywheelHub = new THREE.CylinderGeometry(0.033, 0.033, 0.088, 10);
-  const tread = new THREE.BoxGeometry(0.037, 0.023, 0.072);
-  for (const z of [-0.285, -0.105, 0.105, 0.285]) {
+  const flywheelCore = new THREE.CylinderGeometry(0.054, 0.054, 0.061, 16);
+  const flywheelHub = new THREE.CylinderGeometry(0.027, 0.027, 0.074, 10);
+  const tread = new THREE.BoxGeometry(0.031, 0.019, 0.058);
+  for (const z of [-0.225, -0.075, 0.075, 0.225]) {
     const core = new THREE.Mesh(flywheelCore, dark);
     const hub = new THREE.Mesh(flywheelHub, red);
     for (const part of [core, hub]) {
@@ -165,7 +174,7 @@ export function buildVexRobot() {
     for (let i = 0; i < 8; i += 1) {
       const angle = i * Math.PI / 4;
       const lug = new THREE.Mesh(tread, roller);
-      lug.position.set(-Math.sin(angle) * 0.066, Math.cos(angle) * 0.066, z);
+      lug.position.set(-Math.sin(angle) * 0.052, Math.cos(angle) * 0.052, z);
       lug.rotation.z = angle;
       intakeShaft.add(lug);
     }
@@ -181,16 +190,17 @@ export function buildVexRobot() {
   }
   block(dark, 0.22, 0.111, 0.265, 0.27, 0.32, 0).rotation.z = -0.14;
   block(steel, 0.025, 0.088, 0.18, 0.376, 0.34, 0);
-  for (const [points, material] of [
-    [[[-0.32, 0.35, -0.26], [-0.41, 0.58, -0.28], [-0.2, 0.77, -0.32], [0.13, 0.9, -0.36]], dark],
-    [[[0.32, 0.31, 0.17], [0.07, 0.36, 0.32], [-0.34, 0.43, 0.29], [-0.42, 0.21, 0.28]], dark],
-    [[[0.38, 0.2, -0.27], [0.27, 0.26, -0.36], [0.09, 0.5, -0.33], [0.02, 0.69, -0.34]], orange],
-  ] as const) {
-    const path = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-    add(new THREE.TubeGeometry(path, 16, 0.009, 5, false), material, 0, 0, 0);
+  cable([[-0.32, 0.35, -0.26], [-0.41, 0.58, -0.28], [-0.2, 0.77, -0.32], [0.13, 0.9, -0.36]], dark);
+  cable([[0.32, 0.31, 0.17], [0.07, 0.36, 0.32], [-0.34, 0.43, 0.29], [-0.42, 0.21, 0.28]], dark);
+  for (const side of [-1, 1]) {
+    block(dark, 0.032, 0.035, 0.055, 0.267, 0.259, side * 0.24);
+    cable([[0.274, 0.269, side * 0.257], [0.351, 0.277, side * 0.29], [0.373, 0.341, side * 0.325],
+      [0.238, 0.411, side * 0.308], [0.088, 0.361, side * 0.265], [-0.107, 0.345, -0.182]], dark);
+    cable([[0.274, 0.270, side * 0.229], [0.343, 0.285, side * 0.269], [0.359, 0.35, side * 0.303],
+      [0.219, 0.39, side * 0.287], [0.068, 0.345, side * 0.241], [-0.106, 0.331, -0.163]], red, 0.0065);
   }
 
-  // The pneumatic cylinder lowers a single metal plate onto the goal base.
+  // The rear pneumatic actuators pivot with the goal clamp plate.
   const clamp = new THREE.Group();
   clamp.position.set(0.45, 0.224, 0);
   robot.add(clamp);
@@ -211,18 +221,47 @@ export function buildVexRobot() {
   clampPlate.rotation.x = -Math.PI / 2;
   clampPlate.position.y = -0.012;
   clamp.add(clampPlate);
-  const actuatorBase = new THREE.Vector3(0.29, 0.46, 0.12);
-  const actuatorPin = new THREE.Vector3(0.14, 0.035, 0.12);
   const cylinderLength = 0.165;
-  const cylinder = add(new THREE.CylinderGeometry(0.035, 0.035, cylinderLength, 12), dark, 0, 0, 0);
-  const piston = add(new THREE.CylinderGeometry(0.013, 0.013, 1, 10), aluminum, 0, 0, 0);
+  const barrelGeometry = new THREE.CylinderGeometry(0.032, 0.032, cylinderLength, 12);
+  const cylinderCap = new THREE.CylinderGeometry(0.037, 0.037, 0.018, 12);
+  const pistonGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 10);
   const pinWorld = new THREE.Vector3();
   const cylinderAxis = new THREE.Vector3();
-  block(steel, 0.06, 0.072, 0.087, actuatorBase.x, actuatorBase.y, actuatorBase.z);
-  const linkage = new THREE.Mesh(bolt, steel);
-  linkage.position.copy(actuatorPin);
-  linkage.rotation.x = Math.PI / 2;
-  clamp.add(linkage);
+  block(dark, 0.065, 0.04, 0.11, 0.193, 0.391, 0);
+  const tankRadius = 0.060;
+  const tankX = 0.36;
+  const tankY = 0.55;
+  const tank = add(new THREE.CapsuleGeometry(tankRadius, 0.23, 5, 16), dark, tankX, tankY, 0);
+  tank.rotation.x = Math.PI / 2;
+  const tankBand = new THREE.TorusGeometry(tankRadius, 0.006, 6, 20);
+  for (const z of [-0.086, 0.086]) {
+    add(tankBand, aluminum, tankX, tankY, z);
+    block(steel, 0.075, 0.093, 0.026, tankX, tankY - tankRadius - 0.04, z);
+  }
+  const tankFitting = add(new THREE.CylinderGeometry(0.018, 0.018, 0.042, 8), steel, tankX, tankY, 0.18);
+  tankFitting.rotation.x = Math.PI / 2;
+  cable([[tankX, tankY, 0.20], [0.325, 0.535, 0.216], [0.22, 0.457, 0.17], [0.193, 0.409, 0.049]], dark, 0.007);
+  const clampActuators = [-1, 1].map((side) => {
+    const base = new THREE.Vector3(0.29, 0.46, side * 0.12);
+    const pin = new THREE.Vector3(0.14, 0.035, side * 0.12);
+    const cylinder = new THREE.Group();
+    cylinder.add(new THREE.Mesh(barrelGeometry, aluminum));
+    for (const end of [-1, 1]) {
+      const cap = new THREE.Mesh(cylinderCap, steel);
+      cap.position.y = end * (cylinderLength / 2 - 0.009);
+      cylinder.add(cap);
+    }
+    robot.add(cylinder);
+    const piston = add(pistonGeometry, aluminum, 0, 0, 0);
+    block(steel, 0.06, 0.072, 0.075, base.x, base.y, base.z);
+    const linkage = new THREE.Mesh(bolt, steel);
+    linkage.position.copy(pin);
+    linkage.rotation.x = Math.PI / 2;
+    clamp.add(linkage);
+    cable([[0.192, 0.408, side * 0.047], [0.152, 0.457, side * 0.089],
+      [0.217, 0.497, side * 0.155], [base.x, base.y, base.z]], dark, 0.007);
+    return { base, pin, cylinder, piston };
+  });
 
   // The raised pivot lets the fork sit flat at the existing conveyor handoff.
   const forkSeat = new THREE.Vector3(0.482, 0.053, 0);
@@ -230,7 +269,7 @@ export function buildVexRobot() {
   const ladyBrown = new THREE.Group();
   ladyBrown.position.set(...vexLadyBrownPivot);
   robot.add(ladyBrown);
-  const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.69, 12), steel);
+  const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.76, 12), steel);
   pivot.rotation.x = Math.PI / 2;
   ladyBrown.add(pivot);
   const pivotGear = new THREE.CylinderGeometry(0.091, 0.091, 0.026, 24);
@@ -257,13 +296,14 @@ export function buildVexRobot() {
   hookProfile.closePath();
   const hookGeometry = new THREE.ExtrudeGeometry(hookProfile, { depth: 0.025, bevelEnabled: false });
   hookGeometry.translate(0, 0, -0.0125);
-  // Leave the ring hole open and support the outside of the rim on each side.
-  const guideOffset = vexRingRadius / vexRobotScale - jawDepth / 2 - 0.009;
+  // Straddle the conveyor so a mobile-goal ring can pass through the lowered fork.
+  const ringOuterRadius = vexRingRadius / vexRobotScale;
+  const guideOffset = ringOuterRadius + 0.021;
   for (const side of [-1, 1]) {
-    const offset = side * 0.228;
+    const railZ = side * (ringOuterRadius + 0.035);
     const guideZ = side * guideOffset;
-    channel([0.015, 0, offset], [forkSeat.x - 0.095, 0, guideZ], 0.061, ladyBrown);
-    channel([forkSeat.x - 0.155, 0.002, guideZ], [forkSeat.x - 0.015, forkSeat.y, guideZ], 0.044, ladyBrown);
+    channel([0.015, 0, railZ], [forkSeat.x - 0.095, 0, railZ], 0.061, ladyBrown);
+    channel([forkSeat.x - 0.155, 0.002, railZ], [forkSeat.x - 0.015, forkSeat.y, railZ], 0.044, ladyBrown);
     const hubGear = new THREE.Mesh(pivotGear, red);
     hubGear.position.z = side * 0.285;
     hubGear.rotation.x = Math.PI / 2;
@@ -275,8 +315,8 @@ export function buildVexRobot() {
       edge.rotation.z = angle;
       ladyBrown.add(edge);
     }
-    channel([-0.13, 0.91, side * 0.29], [ladyBrown.position.x, ladyBrown.position.y, side * 0.29]);
-    block(dark, 0.18, 0.107, 0.11, ladyBrown.position.x, ladyBrown.position.y - 0.08, offset * 0.82);
+    channel([0.035, 0.19, side * 0.43], [ladyBrown.position.x, ladyBrown.position.y, side * 0.355], 0.073);
+    block(dark, 0.18, 0.107, 0.11, ladyBrown.position.x, ladyBrown.position.y - 0.08, side * 0.187);
     const jaw = new THREE.Mesh(jawGeometry, dark);
     jaw.position.set(forkSeat.x - 0.025, 0.026, guideZ);
     ladyBrown.add(jaw);
@@ -313,31 +353,32 @@ export function buildVexRobot() {
     add(new THREE.PlaneGeometry(0.32, 0.16), plateMaterial, -0.20, 0.625, side * 0.414).rotation.y = side < 0 ? Math.PI : 0;
   }
 
-  function animateMechanisms(intakeTime: number, clampClosure: number, armExtension: number, hangArmAngle?: number) {
+  function animateMechanisms(intakeTime: number, clampClosure: number, armAngle: number) {
     clamp.rotation.z = THREE.MathUtils.lerp(0.92, -0.24, clampClosure);
     clamp.updateMatrix();
-    pinWorld.copy(actuatorPin).applyMatrix4(clamp.matrix);
-    cylinderAxis.subVectors(pinWorld, actuatorBase);
-    const pistonLength = cylinderAxis.length() - cylinderLength;
-    cylinderAxis.normalize();
-    cylinder.position.copy(actuatorBase).addScaledVector(cylinderAxis, cylinderLength / 2);
-    cylinder.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, cylinderAxis);
-    piston.position.copy(pinWorld).addScaledVector(cylinderAxis, -pistonLength / 2);
-    piston.quaternion.copy(cylinder.quaternion);
-    piston.scale.y = pistonLength;
-    ladyBrown.rotation.z = hangArmAngle ?? 2.78 * armExtension;
+    for (const { base, pin, cylinder, piston } of clampActuators) {
+      pinWorld.copy(pin).applyMatrix4(clamp.matrix);
+      cylinderAxis.subVectors(pinWorld, base);
+      const pistonLength = cylinderAxis.length() - cylinderLength;
+      cylinderAxis.normalize();
+      cylinder.position.copy(base).addScaledVector(cylinderAxis, cylinderLength / 2);
+      cylinder.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, cylinderAxis);
+      piston.position.copy(pinWorld).addScaledVector(cylinderAxis, -pistonLength / 2);
+      piston.quaternion.copy(cylinder.quaternion);
+      piston.scale.y = pistonLength;
+    }
+    ladyBrown.rotation.z = armAngle;
     const conveyorTime = intakeTime * vexIntakeSpeed;
     intakeShaft.rotation.z = conveyorTime * 28;
     const offset = (conveyorTime * 6) % 1;
     sprockets.forEach((sprocket) => { sprocket.rotation.z = conveyorTime * 9; });
     for (let i = 0; i < cleats.count; i += 1) {
       const progress = (i + offset) / cleats.count;
-      link.position.set(-0.4 + progress * 0.63, 0.16 + progress * 0.94, 0);
+      link.position.lerpVectors(beltStart, beltEnd, progress);
       link.updateMatrix();
       cleats.setMatrixAt(i, link.matrix);
     }
     cleats.instanceMatrix.needsUpdate = true;
-    return ladyBrown.rotation.z;
   }
 
   return {

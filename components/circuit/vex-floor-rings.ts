@@ -16,8 +16,15 @@ export type FloorRingPose = Point & { leanX: number; leanZ: number };
 type Circle = Point & { radius: number };
 type Collider = Circle & { vx: number; vz: number };
 type ChassisPose = ReturnType<typeof vexPose>;
-type TraceOptions = { start?: number; clearChassis?: boolean; stackBase?: number; deflection?: Point & { duration: number } };
-type RedRing = Point & { index: number };
+type FloorRingMotion = { at(time: number): FloorRingPose };
+type TraceOptions = {
+  start?: number;
+  clearChassis?: boolean;
+  stackBase?: number;
+  deflection?: Point & { duration: number };
+  otherBlueRings?: readonly FloorRingMotion[];
+};
+type RingObstacle = Point & { redIndex?: number; normalX?: number; normalZ?: number };
 
 const chassisLengthWithRing = chassisHalfLength + chassisClearance;
 const chassisWidthWithRing = chassisHalfWidth + chassisClearance;
@@ -91,21 +98,23 @@ function projectedRingRadius(normalComponent: number) {
   return (vexRingRadius - ringTubeRadius) * planar + Math.hypot(ringTubeRadius * planar, ringHalfThickness * normalComponent);
 }
 
-function separateFromRedRings(ring: Point, previous: Point, reds: readonly RedRing[], limitX: number, limitZ: number,
-                              chassis: ChassisPose | null, stackBase: number | undefined, stackFall: number,
-                              leanX: number, leanZ: number): Point {
+function separateFromRings(ring: Point, previous: Point, obstacles: readonly RingObstacle[], limitX: number, limitZ: number,
+                           chassis: ChassisPose | null, stackBase: number | undefined, stackFall: number,
+                           leanX: number, leanZ: number): Point {
   const baseProgress = Math.max(0, Math.min(1, (stackFall - 0.34) / 0.52));
-  const gapAt = (red: RedRing, angle: number) => {
-    const spacing = vexRingRadius + projectedRingRadius(leanX * Math.cos(angle) + leanZ * Math.sin(angle)) + 0.006;
-    return spacing * (red.index === stackBase ? baseProgress * baseProgress * (3 - 2 * baseProgress) : 1);
+  const gapAt = ({ redIndex, normalX = 0, normalZ = 0 }: RingObstacle, angle: number) => {
+    const nx = Math.cos(angle);
+    const nz = Math.sin(angle);
+    const spacing = projectedRingRadius(normalX * nx + normalZ * nz) + projectedRingRadius(leanX * nx + leanZ * nz) + 0.006;
+    return redIndex !== undefined && redIndex === stackBase ? spacing * baseProgress ** 2 * (3 - 2 * baseProgress) : spacing;
   };
-  const overlaps = (red: RedRing, x: number, z: number) =>
-    Math.hypot(x - red.x, z - red.z) < gapAt(red, Math.atan2(z - red.z, x - red.x));
-  const conflicts = reds.filter((red) => overlaps(red, ring.x, ring.z));
+  const overlaps = (other: RingObstacle, x: number, z: number) =>
+    Math.hypot(x - other.x, z - other.z) < gapAt(other, Math.atan2(z - other.z, x - other.x));
+  const conflicts = obstacles.filter((other) => overlaps(other, ring.x, ring.z));
   if (conflicts.length === 0) return ring;
 
   // Follow the rim of the contacted ring if a straight separation would
-  // send the blue ring into another red ring, the chassis, or a wall.
+  // send the blue ring into another ring, the chassis, or a wall.
   let closest = ring;
   let bestDistance = Infinity;
   function offer(x: number, z: number) {
@@ -117,17 +126,17 @@ function separateFromRedRings(ring: Point, previous: Point, reds: readonly RedRi
       const local = ringInRobotFrame(x, z, chassis);
       if (Math.abs(local.x) < chassisLengthWithRing - 0.0001 && Math.abs(local.z) < chassisWidthWithRing - 0.0001) return;
     }
-    if (reds.some((red) => overlaps(red, x, z))) return;
+    if (obstacles.some((other) => overlaps(other, x, z))) return;
     closest = { x, z };
     bestDistance = distance;
   }
-  for (const red of conflicts) {
-    const angle = Math.atan2(ring.z - red.z, ring.x - red.x);
+  for (const other of conflicts) {
+    const angle = Math.atan2(ring.z - other.z, ring.x - other.x);
     for (let offset = 0; offset <= 32; offset += 1) {
       const turn = Math.ceil(offset / 2) * Math.PI / 72 * (offset % 2 ? 1 : -1);
       const direction = angle + turn;
-      const gap = gapAt(red, direction) + 0.0001;
-      offer(red.x + gap * Math.cos(direction), red.z + gap * Math.sin(direction));
+      const gap = gapAt(other, direction) + 0.0001;
+      offer(other.x + gap * Math.cos(direction), other.z + gap * Math.sin(direction));
     }
   }
   offer(clamp(previous.x, limitX), clamp(previous.z, limitZ));
@@ -205,7 +214,7 @@ export function createVexFloorRingTracer(fieldEdge: number) {
 
   // Sample the scripted replay once so pausing, restarting, and scrubbing
   // always show a ring at the same point in its slide.
-  function trace(x: number, z: number, { start = 0, clearChassis: keepClear = false, stackBase, deflection }: TraceOptions = {}) {
+  function trace(x: number, z: number, { start = 0, clearChassis: keepClear = false, stackBase, deflection, otherBlueRings = [] }: TraceOptions = {}) {
     let vx = 0;
     let vz = 0;
     let tilt = 0;
@@ -301,7 +310,13 @@ export function createVexFloorRingTracer(fieldEdge: number) {
         if (keepClear) {
           const chassis = time <= vexHang.latch ? chassisFrames[index] : null;
           const fall = deflection ? (time - start) / deflection.duration : 1;
-          ({ x, z } = separateFromRedRings({ x, z }, previousPosition, redRingFrames[index], limitX, limitZ,
+          const blueObstacles = otherBlueRings.map((motion) => {
+            const point = motion.at(time);
+            const lean = Math.hypot(point.leanX, point.leanZ);
+            const scale = lean > 0 ? Math.sin(lean) / lean : 1;
+            return { x: point.x, z: point.z, normalX: point.leanX * scale, normalZ: point.leanZ * scale };
+          });
+          ({ x, z } = separateFromRings({ x, z }, previousPosition, [...redRingFrames[index], ...blueObstacles], limitX, limitZ,
             chassis, stackBase, fall, leanX * tiltSin, leanZ * tiltSin));
         }
       }
@@ -331,7 +346,7 @@ export function createVexFloorRingTracer(fieldEdge: number) {
     return skillsRedRings.flatMap((point, index) => {
       if (!point || time >= (pickupTimes.get(index) ?? Infinity)) return [];
       const moving = looseRedRings.get(index)?.at(time);
-      return [{ index, x: moving?.x ?? point[0], z: moving?.z ?? point[1] }];
+      return [{ redIndex: index, x: moving?.x ?? point[0], z: moving?.z ?? point[1] }];
     });
   });
 

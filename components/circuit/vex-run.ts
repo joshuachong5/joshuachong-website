@@ -16,7 +16,8 @@ export const skillsRedRings: readonly (readonly [x: number, z: number] | null)[]
   [-3.02, -2.4], [-3.02, 0], [-3.02, 2.4],
 ];
 
-export const blueStackBases = [3, 8, 9, 19, 20, 23] as const;
+// Trace the stack closer to the final corner first so the neighboring ring can slide around it.
+export const blueStackBases = [3, 8, 9, 20, 19, 23] as const;
 export const blueCornerRings = [[-3.42, 3.42], [3.42, 3.42]] as const;
 export const blueGoalRings = [3, 4] as const;
 
@@ -31,6 +32,7 @@ type TransferCue = {
   destination: SkillsDestination;
   intakeHalfWidth?: number;
   intakeResume?: number;
+  armRaiseStart?: number;
   wallApproachEnd?: number;
   pairedRing?: number;
 };
@@ -40,6 +42,7 @@ export const vexIntakeSpeed = 0.85;
 export const goalFlipDuration = 0.22;
 export const goalDropDuration = 0.10;
 const openingWallContact = 10.94;
+const farRingApproachStart = 6.39;
 const farRingArrival = 8.11;
 const wallLineupReady = 9.40;
 const wallApproachStart = 10.01;
@@ -47,6 +50,7 @@ const secondGoalOffset = 17.75;
 const firstGoalRelease = 16.91;
 const secondGoalRelease = firstGoalRelease + secondGoalOffset;
 const blueWallApproachEnd = 43.16;
+const blueRingApproachStart = 35.95;
 const blueWallHoldEnd = 43.58;
 const allianceWallStop = 2.81;
 const middleGoalReverseStart = 39.77;
@@ -89,7 +93,7 @@ const firstGoalTransfers: TransferCue[] = [
     [wallSideRow[1], 13.73, 14.31], [wallSideRow[2], 14.18, 14.79], [lastLeftGoalRing, 15.11, 15.72],
   ]),
   { ring: fartherOpeningRing, pickup: 8.07, score: 11.13, destination: { kind: "wall", wall: "opposite" },
-    intakeHalfWidth: 0.32 * vexRobotScale, wallApproachEnd: openingWallContact, pairedRing: wallSideRing },
+    intakeHalfWidth: 0.32 * vexRobotScale, armRaiseStart: farRingApproachStart, wallApproachEnd: openingWallContact, pairedRing: wallSideRing },
 ];
 
 function mirrorRing(index: number) {
@@ -112,11 +116,12 @@ const transferCues: TransferCue[] = [
     pickup: cue.pickup + secondGoalOffset,
     score: cue.score + secondGoalOffset,
     destination: cue.destination.kind === "goal" ? secondGoalDestination : secondWallDestination,
+    armRaiseStart: cue.armRaiseStart === undefined ? undefined : cue.armRaiseStart + secondGoalOffset,
     wallApproachEnd: cue.wallApproachEnd === undefined ? undefined : cue.wallApproachEnd + secondGoalOffset,
     pairedRing: cue.pairedRing === undefined ? undefined : mirrorRing(cue.pairedRing),
   })),
   { ring: blueWallRing, pickup: 38.06, score: 43.43, destination: { kind: "wall", wall: "blue" },
-    wallApproachEnd: blueWallApproachEnd, pairedRing: middleGoalHeldRing },
+    armRaiseStart: blueRingApproachStart, wallApproachEnd: blueWallApproachEnd, pairedRing: middleGoalHeldRing },
   { ring: middleGoalHeldRing, pickup: 39.51, score: 43.43, destination: middleGoalDestination, intakeResume: 42.67 },
   ...stack(middleGoalDestination, [
     [backfieldEntryRing, 45.50, 46.11], [centerRing, 47.25, 47.85],
@@ -261,7 +266,7 @@ const goalSteps: readonly GoalStep[] = [
   [2.48, "pivot", first.pickupYaw], [firstReverse.from, "hold"],
   [firstReverse.to, "drive", firstReverse.distance],
   [5.02, "pivot", first.pickupYaw + 90], [5.80, "drive", firstRingDrive],
-  [6.39, "pivot", farRingHeading * 180 / Math.PI], [farRingArrival, "drive", farRingDrive],
+  [farRingApproachStart, "pivot", farRingHeading * 180 / Math.PI], [farRingArrival, "drive", farRingDrive],
   [8.49, "pivot", wallReverseHeading * 180 / Math.PI],
   [wallLineupReady, "drive", backFromFarRing], [wallApproachStart, "pivot", 180],
   [openingWallContact, "drive", wallDrive], [11.40, "hold"],
@@ -279,7 +284,7 @@ const steps: readonly Step[] = [
   [17.53, "drive", cornerExitDrive], [17.95, "pivot", 0], [19.38, "drive", cornerExitX],
   ...goalSteps.map(([time, ...motion]): GoalStep =>
     motion[0] === "pivot" ? [time + secondGoalOffset, "pivot", 180 - motion[1]] : [time + secondGoalOffset, ...motion]),
-  [35.32, "drive", blueExitDrive], [35.95, "pivot", 90],
+  [35.32, "drive", blueExitDrive], [blueRingApproachStart, "pivot", 90],
   [38.61, "drive", blueRingLaneZ - blueExitZ], [39.20, "pivot", 0],
   [39.67, "drive", heldRingDrive], [middleGoalReverseStart, "hold"],
   [middleGoalReverseEnd, "drive", middleGoalReverse], [42.24, "pivot", 90],
@@ -460,7 +465,7 @@ export const vexRunChapters = [
   { time: 17.95, label: "Cross to the right goal parallel to the wall" },
   { time: 19.38, label: "Turn and back into the right goal" },
   ...goalChapters.map(({ time, label }) => ({ time: time + secondGoalOffset, label })),
-  { time: 35.95, label: "Drive parallel to the wall and load Lady Brown" },
+  { time: blueRingApproachStart, label: "Drive parallel to the wall and load Lady Brown" },
   { time: 38.61, label: "Turn clockwise and pick up the second ring" },
   { time: middleGoalReverseStart, label: "Hold the ring in the intake while backing into the middle goal" },
   { time: middleGoalReverseEnd, label: "Turn counterclockwise to face the blue wall stake" },
