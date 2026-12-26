@@ -1,7 +1,10 @@
 import * as THREE from "three";
+import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
+import { buildVexRobot } from "./vex-robot";
+import { blueCornerRings, blueGoalRings, blueStackBases, goalDropDuration, goalFlipDuration, intakeDepth, skillsGoals, skillsRedRings, vexGoalPose, vexGoalRuns, vexHang, vexHangPitch, vexIntakeTime, vexPose, vexRingRadius, vexRingTransfers, vexRobotScale } from "./vex-run";
 import silverstone from "@/data/silverstone-lines.json";
 import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
-import { cmrGarage, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint } from "./track";
+import { circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
 
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
@@ -60,7 +63,9 @@ function buildRoad(scene: THREE.Scene) {
   ribbon(scene, white, -20, end, 5.11, 5.22, 0.024);
   ribbon(scene, guideEdge, -20, end, RACING_LINE_OFFSET - 0.235, RACING_LINE_OFFSET + 0.235, 0.027);
   ribbon(scene, guide, -20, end, RACING_LINE_OFFSET - 0.145, RACING_LINE_OFFSET + 0.145, 0.029);
-  box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -cmrGarage.bay]);
+  for (const { bay } of Object.values(circuitStops)) {
+    box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -bay]);
+  }
 
   for (let distance = 3; distance < 104; distance += 5) {
     ribbon(scene, white, distance, distance + 2.4, 6.44, 6.53, 0.038);
@@ -556,7 +561,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   const coneGeometry = new THREE.CylinderGeometry(0.048, 0.23, 0.55, 12);
   const garage = new THREE.Group();
   garage.name = "cmr-garage";
-  garage.position.set(GARAGE_FRONT, 0.14, -cmrGarage.bay);
+  garage.position.set(GARAGE_FRONT, 0.14, -circuitStops.cmr.bay);
   scene.add(garage);
 
   const interior = new THREE.Group();
@@ -684,6 +689,744 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   return { door, hotspots: [doorFace, blade], screens, titles };
 }
 
+function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
+  const pavilion = new THREE.Group();
+  pavilion.position.set(GARAGE_FRONT, 0.14, -circuitStops.vex.bay);
+  scene.add(pavilion);
+
+  const frame = paint(0x354455);
+  const apron = paint(0x687882);
+  const silver = paint(0x9eacb5, 0.54);
+  const red = paint(0xca394c, 0.57);
+  const blue = paint(0x267fc6, 0.57);
+  const dark = paint(0x252d37);
+  const canopy = new THREE.MeshStandardMaterial({ color: 0x354455, emissive: 0x263547, emissiveIntensity: 0.47 });
+  const yellow = paint(0xf6bf36, 0.6);
+  const tape = paint(0xe8e6d8);
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xffebcd });
+
+  // Open sides and a roofed team pit give the field a trackside event setting.
+  box(pavilion, apron, [15.5, 0.12, 15.4], [6.85, 0, 0]);
+  const roof = new THREE.Group();
+  pavilion.add(roof);
+  box(roof, canopy, [11.9, 0.18, 15.25], [7, 5.85, 0]);
+  box(roof, dark, [0.22, 0.57, 15.25], [1.11, 5.52, 0]);
+  for (const side of [-1, 1]) {
+    for (const x of [1.35, 12.34]) {
+      box(pavilion, frame, [0.22, 5.8, 0.22], [x, 2.91, side * 7.27]);
+      box(pavilion, dark, [0.37, 0.52, 0.37], [x, 0.32, side * 7.27]);
+    }
+    box(roof, frame, [11.74, 0.26, 0.24], [7, 5.66, side * 7.27]);
+  }
+
+  for (const depth of [2.4, 6.15, 9.9]) {
+    box(roof, frame, [0.26, 0.25, 14.7], [depth, 5.62, 0]);
+    for (const offset of [-3, 3]) {
+      box(roof, lamp, [0.13, 0.04, 2.16], [depth, 5.469, offset]);
+    }
+  }
+  const fieldLight = new THREE.SpotLight(0xffedd5, 50, 13, Math.PI / 3, 0.85);
+  fieldLight.position.set(4, 5.35, -2);
+  fieldLight.target.position.set(6, 0.34, 0);
+  pavilion.add(fieldLight, fieldLight.target);
+
+  const sign = signPanel(["VEX Robotics"], 4.85, 1.36, {
+    trimColor: "#e4b64c", fontSize: 121, anisotropy,
+  });
+  sign.position.set(-2.2, 4.22, 7.46);
+  pavilion.add(sign);
+  box(pavilion, dark, [5.04, 1.53, 0.17], [-2.2, 4.22, 7.36]);
+  box(pavilion, frame, [1.79, 0.16, 0.21], [0.51, 4.22, 7.27]);
+
+  const center = 6.15;
+  const edge = 3.6;
+  const tileSize = 1.2;
+  const fieldY = 0.35;
+  const ringTubeRadius = 0.045;
+  const ringMajorRadius = vexRingRadius - ringTubeRadius;
+  const ringHeightScale = 0.76;
+  const ringThickness = 2 * ringTubeRadius * ringHeightScale;
+  const goalStackBase = 0.16;
+  const goalCapBase = goalStackBase + 6 * ringThickness;
+  const goalCapHeight = 0.06;
+  const wallTop = fieldY + goalCapBase + goalCapHeight - 0.05;
+  const wallHeight = wallTop - fieldY;
+  const wallMidpoint = fieldY + wallHeight / 2;
+  const railHeight = 0.055;
+  const topRailY = wallTop - railHeight / 2;
+  const wallStakeRise = 0.15;
+  const tiles = [paint(0x545e68), paint(0x505a63)];
+  box(pavilion, dark, [7.48, 0.26, 7.48], [center, 0.19, 0]);
+  for (let row = 0; row < 6; row += 1) {
+    for (let column = 0; column < 6; column += 1) {
+      box(pavilion, tiles[(row + column) % 2], [1.184, 0.03, 1.184], [
+        center + (row - 2.5) * tileSize, fieldY - 0.015, (column - 2.5) * tileSize,
+      ]);
+    }
+  }
+
+  const gpsStrip = canvasPanel(7.16, 0.09, (context, width, height) => {
+    context.fillStyle = "#e1e1db";
+    context.fillRect(0, 0, width, height);
+    const unit = width / 96;
+    for (let cell = 0; cell < 96; cell += 1) {
+      context.fillStyle = "#21262c";
+      context.fillRect(cell * unit, (cell % 2) * height / 2, unit, height / 2);
+    }
+  }, anisotropy);
+  const clearRail = new THREE.MeshStandardMaterial({
+    color: 0x9dadbc, roughness: 0.45, transparent: true, opacity: 0.17, depthWrite: false,
+  });
+  for (const side of [-1, 1]) {
+    const alliance = side < 0 ? red : blue;
+    const boundaryX = center + side * edge;
+    box(pavilion, clearRail, [7.2, wallHeight, 0.038], [center, wallMidpoint, side * edge]);
+    box(pavilion, clearRail, [0.038, wallHeight, 7.2], [boundaryX, wallMidpoint, 0]);
+    for (const height of [0.36, topRailY]) {
+      box(pavilion, dark, [7.32, railHeight, 0.071], [center, height, side * edge]);
+      box(pavilion, dark, [0.071, railHeight, 7.32], [boundaryX, height, 0]);
+    }
+    for (const offset of [-edge, -1.2, 1.2, edge]) {
+      box(pavilion, silver, [0.084, wallHeight, 0.083], [boundaryX, wallMidpoint, offset]);
+      box(pavilion, silver, [0.084, wallHeight, 0.083], [center + offset, wallMidpoint, side * edge]);
+    }
+    box(pavilion, alliance, [5.4, 0.024, 0.25], [center, 0.085, side * 3.95]);
+    box(pavilion, tape, [7.14, 0.008, 0.028], [center, fieldY + 0.005, side * 0.10]);
+    box(pavilion, tape, [7.14, 0.008, 0.036], [center, fieldY + 0.005, side * 3.02]);
+    box(pavilion, tape, [0.032, 0.008, 7.14], [center + side * 3.02, fieldY + 0.005, 0]);
+    const longStrip = gpsStrip.clone();
+    longStrip.position.set(center, topRailY - 0.051, side * 3.573);
+    longStrip.rotation.y = side < 0 ? 0 : Math.PI;
+    const endStrip = gpsStrip.clone();
+    endStrip.position.set(center + side * 3.573, topRailY - 0.051, 0);
+    endStrip.rotation.y = side * -Math.PI / 2;
+    pavilion.add(longStrip, endStrip);
+    for (const end of [-1, 1]) {
+      box(pavilion, alliance, [0.11, 0.021, 0.64], [center + end * 2.65, 0.085, side * 4.23]);
+    }
+
+    // Stakes mounted to the field walls and taped scoring corners.
+    box(pavilion, alliance, [0.33, 0.12, 0.25], [center, 0.71 + wallStakeRise, side * 3.54]);
+    box(pavilion, alliance, [0.068, 0.54, 0.068], [center, 0.88 + wallStakeRise, side * 3.46]);
+    box(pavilion, silver, [0.27, 0.12, 0.33], [center + side * 3.54, 0.71 + wallStakeRise, 0]);
+    box(pavilion, silver, [0.068, 0.62, 0.068], [center + side * 3.46, 0.93 + wallStakeRise, 0]);
+    box(pavilion, yellow, [0.092, 0.12, 0.092], [center + side * 3.46, 1.26 + wallStakeRise, 0]);
+    for (const corner of [-1, 1]) {
+      box(pavilion, tape, [0.85, 0.009, 0.038], [center + side * 3.28, fieldY + 0.008, corner * 3.28]).rotation.y = side * corner * Math.PI / 4;
+    }
+  }
+
+  // Close the existing alliance tape into driver boxes on the apron.
+  const driverBoxBack = 5.16;
+  const driverBoxLegStart = 4.55;
+  const driverTapeWidth = 0.085;
+  const driverBoxLegEnd = driverBoxBack - driverTapeWidth / 2;
+  for (const side of [-1, 1]) {
+    const alliance = side < 0 ? red : blue;
+    const legCenter = (driverBoxLegStart + driverBoxLegEnd) / 2;
+    for (const end of [-1, 1]) {
+      box(pavilion, alliance, [0.11, 0.021, driverBoxLegEnd - driverBoxLegStart], [center + end * 2.65, 0.085, side * legCenter]);
+    }
+    box(pavilion, alliance, [5.41, 0.021, driverTapeWidth], [center, 0.085, side * driverBoxBack]);
+  }
+
+  // The table sits beyond the far end of the field, facing the apron.
+  const controlTable = new THREE.Group();
+  controlTable.position.set(10.8, 0.06, -1.32);
+  pavilion.add(controlTable);
+  box(controlTable, silver, [0.69, 0.056, 1.63], [0, 0.49, 0]);
+  box(controlTable, frame, [0.64, 0.078, 1.55], [0, 0.432, 0]);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const leg = box(controlTable, silver, [0.036, 0.42, 0.036], [side * 0.25, 0.22, end * 0.65]);
+      leg.rotation.x = end * 0.09;
+      box(controlTable, dark, [0.078, 0.025, 0.07], [side * 0.25, 0.014, end * 0.67]);
+    }
+    box(controlTable, frame, [0.51, 0.035, 0.035], [0, 0.22, side * 0.65]);
+  }
+  box(controlTable, dark, [0.28, 0.026, 0.47], [0.12, 0.531, -0.24]);
+  box(controlTable, frame, [0.042, 0.13, 0.06], [0.15, 0.60, -0.24]);
+  box(controlTable, dark, [0.055, 0.28, 0.48], [0.15, 0.777, -0.24]);
+  const controlDisplay = canvasPanel(0.425, 0.225, (context, width, height) => {
+    context.fillStyle = "#172732";
+    context.fillRect(0, 0, width, height);
+    context.font = `700 ${height * 0.21}px system-ui`;
+    context.textAlign = "center";
+    context.fillStyle = "#dce5ec";
+    context.fillText("FIELD CONTROL", width / 2, height * 0.33);
+    context.fillStyle = "#ca394c";
+    context.fillRect(width * 0.1, height * 0.54, width * 0.36, height * 0.22);
+    context.fillStyle = "#368cce";
+    context.fillRect(width * 0.54, height * 0.54, width * 0.36, height * 0.22);
+  }, anisotropy);
+  controlDisplay.position.set(0.121, 0.777, -0.24);
+  controlDisplay.rotation.y = -Math.PI / 2;
+  controlTable.add(controlDisplay);
+  box(controlTable, dark, [0.31, 0.025, 0.42], [-0.16, 0.531, -0.24]);
+  box(controlTable, dark, [0.31, 0.11, 0.31], [-0.02, 0.57, 0.44]);
+  for (const [z, material] of [[0.36, red], [0.44, lamp], [0.52, blue]] as const) {
+    box(controlTable, material, [0.013, 0.026, 0.029], [-0.179, 0.575, z]);
+  }
+
+  // Keep the center aisle behind field control clear between inspection and queueing.
+  const inspection = new THREE.Group();
+  inspection.position.set(11.64, 0.06, -4.55);
+  pavilion.add(inspection);
+  box(inspection, silver, [1.2, 0.061, 2.35], [0, 0.52, 0]);
+  box(inspection, frame, [1.13, 0.16, 2.23], [0, 0.42, 0]);
+  mountPanel(inspection, signPanel(["ROBOT INSPECTION"], 1.51, 0.212, { fontSize: 155, anisotropy }), -0.568, 0.418);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      box(inspection, silver, [0.055, 0.37, 0.055], [side * 0.49, 0.195, end * 0.97]);
+      box(inspection, dark, [0.083, 0.026, 0.083], [side * 0.49, 0.013, end * 0.97]);
+    }
+    box(inspection, frame, [0.99, 0.042, 0.048], [0, 0.18, side * 0.97]);
+  }
+
+  // The open sizing frame marks the robot envelope while leaving the tabletop visible.
+  const sizingGauge = new THREE.Group();
+  sizingGauge.position.set(0.026, 0.55, -0.47);
+  inspection.add(sizingGauge);
+  box(sizingGauge, dark, [0.98, 0.022, 0.98], [0, 0.011, 0]);
+  const gaugeHalfWidth = 0.45;
+  const gaugeTop = 0.92;
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      box(sizingGauge, silver, [0.039, 0.9, 0.039], [side * gaugeHalfWidth, 0.47, end * gaugeHalfWidth]);
+      box(sizingGauge, yellow, [0.045, 0.12, 0.045], [side * gaugeHalfWidth, gaugeTop - 0.08, end * gaugeHalfWidth]);
+    }
+    box(sizingGauge, silver, [0.94, 0.036, 0.036], [0, gaugeTop, side * gaugeHalfWidth]);
+    box(sizingGauge, silver, [0.036, 0.036, 0.94], [side * gaugeHalfWidth, gaugeTop, 0]);
+  }
+
+  const clipboard = new THREE.Group();
+  clipboard.position.set(-0.18, 0.552, 0.57);
+  clipboard.rotation.y = 0.18;
+  inspection.add(clipboard);
+  box(clipboard, frame, [0.45, 0.023, 0.30], [0, 0.012, 0]);
+  box(clipboard, tape, [0.38, 0.007, 0.247], [0, 0.025, 0]);
+  box(clipboard, silver, [0.068, 0.021, 0.13], [0.177, 0.035, 0]);
+  for (const x of [-0.118, -0.038, 0.042, 0.122]) {
+    box(clipboard, frame, [0.009, 0.002, 0.139], [x, 0.029, -0.025]);
+  }
+
+  const queueTape = paint(0xe0b561);
+  const queueFront = 2.75;
+  const queueBack = 6.55;
+  const queueNearEdge = 10.68;
+  const queueFarEdge = 11.88;
+  const queueWidthCenter = (queueNearEdge + queueFarEdge) / 2;
+  for (const x of [queueNearEdge, queueFarEdge]) {
+    box(pavilion, queueTape, [0.05, 0.009, queueBack - queueFront], [x, 0.065, (queueFront + queueBack) / 2]);
+  }
+  for (const z of [3.48, 4.66, 5.84]) {
+    box(pavilion, queueTape, [0.055, 0.009, 0.37], [queueWidthCenter, 0.065, z + 0.06]);
+    for (const side of [-1, 1]) {
+      box(pavilion, queueTape, [0.058, 0.008, 0.27], [queueWidthCenter + side * 0.081, 0.065, z - 0.117]).rotation.y = side * Math.PI / 4;
+    }
+  }
+
+  // A short belt runs along the rear of the lane, with both ends open.
+  const queuePost = new THREE.CylinderGeometry(0.036, 0.036, 0.62, 12);
+  const queuePostBase = new THREE.CylinderGeometry(0.129, 0.15, 0.05, 12);
+  const queuePosts = [2.93, 4.67, 6.41] as const;
+  for (const z of queuePosts) {
+    const base = new THREE.Mesh(queuePostBase, dark);
+    base.position.set(queueFarEdge, 0.085, z);
+    const post = new THREE.Mesh(queuePost, silver);
+    post.position.set(queueFarEdge, 0.42, z);
+    pavilion.add(base, post);
+  }
+  for (let index = 1; index < queuePosts.length; index += 1) {
+    const [start, end] = [queuePosts[index - 1], queuePosts[index]];
+    box(pavilion, frame, [0.024, 0.056, end - start - 0.07], [queueFarEdge, 0.665, (start + end) / 2]);
+  }
+
+  // Both field cameras are on the opposite side of the playing surface.
+  const spectatorRail = new THREE.Group();
+  spectatorRail.position.set(4.5, 0.06, 6.23);
+  pavilion.add(spectatorRail);
+  for (const x of [-1.4, 0, 1.4]) {
+    box(spectatorRail, silver, [0.072, 0.79, 0.072], [x, 0.395, 0]);
+    box(spectatorRail, dark, [0.19, 0.042, 0.3], [x, 0.021, 0]);
+  }
+  box(spectatorRail, frame, [2.94, 0.065, 0.068], [0, 0.78, 0]);
+  box(spectatorRail, frame, [2.87, 0.047, 0.052], [0, 0.42, 0]);
+
+  const bleachers = new THREE.Group();
+  bleachers.position.set(12.5, 0.06, 0.18);
+  bleachers.rotation.y = Math.PI / 2;
+  pavilion.add(bleachers);
+  const bleacherWidth = 4.66;
+  const bleacherSupports = [-2.14, -0.72, 0.72, 2.14];
+  const bleacherRows = [
+    { depth: -0.28, height: 0.38 },
+    { depth: 0.30, height: 0.64 },
+    { depth: 0.88, height: 0.90 },
+    { depth: 1.46, height: 1.16 },
+  ];
+  for (const { depth, height } of bleacherRows) {
+    const footboardHeight = height - 0.23;
+    box(bleachers, silver, [bleacherWidth, 0.055, 0.32], [0, height, depth]);
+    box(bleachers, frame, [bleacherWidth - 0.05, 0.077, 0.09], [0, height - 0.061, depth]);
+    box(bleachers, frame, [bleacherWidth - 0.05, 0.043, 0.27], [0, footboardHeight, depth - 0.28]);
+    for (const rib of [-0.091, 0, 0.091]) {
+      box(bleachers, frame, [bleacherWidth - 0.03, 0.008, 0.012], [0, height + 0.028, depth + rib]);
+    }
+    for (const x of bleacherSupports) {
+      box(bleachers, silver, [0.053, height - 0.052, 0.055], [x, (height - 0.052) / 2, depth]);
+      box(bleachers, silver, [0.054, 0.039, 0.42], [x, footboardHeight - 0.039, depth - 0.18]);
+      box(bleachers, dark, [0.127, 0.023, 0.14], [x, 0.012, depth]);
+    }
+  }
+  const firstRow = bleacherRows[0];
+  const lastRow = bleacherRows[bleacherRows.length - 1];
+  const frameDepth = lastRow.depth - firstRow.depth;
+  for (const x of bleacherSupports) {
+    box(bleachers, silver, [0.054, 0.039, frameDepth + 0.055], [x, 0.18, firstRow.depth + frameDepth / 2]);
+    box(bleachers, silver, [0.041, 0.45, 0.041], [x, lastRow.height + 0.16, lastRow.depth + 0.12]);
+  }
+  box(bleachers, silver, [bleacherWidth, 0.047, 0.047], [0, lastRow.height + 0.37, lastRow.depth + 0.12]);
+
+  // A three-level climbing ladder with a high stake on the audience-facing post.
+  const ladder = new THREE.Group();
+  ladder.position.set(center, fieldY, 0);
+  ladder.rotation.y = Math.PI / 4;
+  pavilion.add(ladder);
+  for (const x of [-0.88, 0.88]) {
+    for (const z of [-0.88, 0.88]) {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.185, 0.18, 16), dark);
+      foot.position.set(x, 0.09, z);
+      ladder.add(foot);
+      box(ladder, frame, [0.087, 2.29, 0.087], [x, 1.145, z]);
+    }
+  }
+  for (const [height, material] of [[vexHang.barHeight, dark], [1.59, silver], [2.28, yellow]] as const) {
+    for (const side of [-1, 1]) {
+      box(ladder, material, [1.83, 0.077, 0.077], [0, height, side * 0.88]);
+      box(ladder, material, [0.077, 0.077, 1.83], [side * 0.88, height, 0]);
+    }
+  }
+  box(ladder, yellow, [0.08, 0.37, 0.08], [-0.88, 2.46, -0.88]);
+  box(ladder, yellow, [0.12, 0.07, 0.12], [-0.88, 2.65, -0.88]);
+
+  const goalBase = new THREE.CylinderGeometry(0.22, 0.26, 0.14, 6);
+  const goalPlate = new THREE.CylinderGeometry(0.175, 0.19, 0.034, 6);
+  const goalStake = new THREE.CylinderGeometry(0.038, 0.045, goalCapBase - goalStackBase, 12);
+  const goalTip = new THREE.CylinderGeometry(0.058, 0.046, goalCapHeight, 10);
+  const ringShape = new THREE.TorusGeometry(ringMajorRadius, ringTubeRadius, 9, 22);
+  ringShape.rotateX(-Math.PI / 2);
+  ringShape.scale(1, ringHeightScale, 1);
+  const ring = (x: number, y: number, z: number, color: THREE.Material) => {
+    const mesh = new THREE.Mesh(ringShape, color);
+    mesh.position.set(center + x, y, z);
+    pavilion.add(mesh);
+    return mesh;
+  };
+  const goals = skillsGoals.map(([x, z]) => {
+    const goal = new THREE.Group();
+    goal.position.set(center + x, fieldY, z);
+    pavilion.add(goal);
+    for (const [geometry, material, y] of [
+      [goalBase, yellow, 0.07], [goalPlate, dark, 0.143],
+      [goalStake, yellow, (goalStackBase + goalCapBase) / 2], [goalTip, yellow, goalCapBase + goalCapHeight / 2],
+    ] as const) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.y = y;
+      goal.add(mesh);
+    }
+    return goal;
+  });
+
+  const { trace: traceFloorRing, firstChassisContact, looseRedRings } = createVexFloorRingTracer(edge);
+  const cornerRings = blueCornerRings.map(([x, z]) => ({
+    mesh: ring(x, fieldY + 0.035, z, blue),
+    motion: traceFloorRing(x, z, { clearChassis: true }),
+  }));
+  for (const index of blueGoalRings) {
+    const mesh = new THREE.Mesh(ringShape, blue);
+    mesh.position.y = goalStackBase + ringThickness / 2;
+    goals[index].add(mesh);
+  }
+  const transfersByRing = new Map(vexRingTransfers.map((transfer) => [transfer.ring, transfer]));
+  const redRings = skillsRedRings.map((point) => ring(point?.[0] ?? 0, fieldY + 0.034, point?.[1] ?? 0, red));
+  const blueStackHeight = ringThickness * 1.5;
+  const blueStackFallDuration = 0.58;
+  const blueRingMotions = cornerRings.map(({ motion }) => motion);
+  const blueStacks = blueStackBases.flatMap((under) => {
+    const [x, z] = skillsRedRings[under]!;
+    const mesh = ring(x, fieldY + blueStackHeight, z, blue);
+    const transfer = transfersByRing.get(under);
+    const shove = looseRedRings.get(under)?.firstShove;
+    const pickup = transfer?.contact ? transfer.pickup : undefined;
+    const bodyHit = firstChassisContact(x, z, pickup);
+    const impact = bodyHit && (!shove || bodyHit.time < shove.time) ? bodyHit : shove;
+    const release = impact?.time ?? pickup;
+    if (release === undefined) return [];
+    const yaw = vexPose(release).yaw;
+    const forwardX = impact?.dx ?? -Math.cos(yaw);
+    const forwardZ = impact?.dz ?? Math.sin(yaw);
+    // An off-center hit sheds the top ring to that side. For a centered hit,
+    // bias it inward so the field wall does not eat the sideways motion.
+    const contactSide = transfer?.contact?.z ?? 0;
+    const side = Math.sign(Math.abs(contactSide) > 0.025 ? contactSide : -x * forwardZ + z * forwardX) || 1;
+    const limit = edge - vexRingRadius;
+    const forward = shove ? 0.24 : 0.38;
+    const lateral = shove ? 0.13 : 0.17;
+    const dx = THREE.MathUtils.clamp(x + forward * forwardX + side * lateral * forwardZ, -limit, limit) - x;
+    const dz = THREE.MathUtils.clamp(z + forward * forwardZ - side * lateral * forwardX, -limit, limit) - z;
+    const rollAxis = new THREE.Vector3(dz, 0, -dx).normalize();
+    const motion = traceFloorRing(x, z, {
+      start: release,
+      clearChassis: true,
+      stackBase: under,
+      deflection: { x: dx, z: dz, duration: blueStackFallDuration },
+      otherBlueRings: blueRingMotions,
+    });
+    blueRingMotions.push(motion);
+    return [{ mesh, rollAxis, release, motion }];
+  });
+
+  const pit = new THREE.Group();
+  pit.position.set(7.65, 0.07, 5.67);
+  pit.rotation.y = -Math.PI / 2;
+  pavilion.add(pit);
+  const benchTop = paint(0x9d7958);
+  box(pit, benchTop, [1.09, 0.14, 3.14], [0, 1.1, 0]);
+  box(pit, dark, [0.92, 1.01, 1.06], [0.03, 0.55, -0.89]);
+  box(pit, frame, [0.82, 1.02, 0.1], [0.02, 0.53, 1.4]);
+  for (const height of [0.27, 0.55, 0.83]) {
+    box(pit, frame, [0.045, 0.23, 0.99], [-0.454, height, -0.89]);
+    box(pit, silver, [0.052, 0.038, 0.26], [-0.49, height + 0.045, -0.89]);
+  }
+  box(pit, frame, [0.13, 2.16, 3.38], [0.68, 1.3, 0]);
+
+  box(pit, dark, [0.05, 0.59, 2.24], [0.59, 2.06, 0]);
+  mountPanel(pit, signPanel(["955R PIT"], 2.2, 0.54, { trimColor: "#ca394c", fontSize: 183, anisotropy }), 0.563, 2.06);
+
+  const charger = new THREE.Group();
+  charger.position.set(-0.17, 1.17, -0.23);
+  pit.add(charger);
+  box(charger, dark, [0.43, 0.10, 0.59], [0, 0.05, 0]);
+  box(charger, frame, [0.39, 0.028, 0.55], [0.01, 0.11, 0]);
+  const chargeLight = new THREE.MeshBasicMaterial({ color: 0x8cdb9f });
+  for (const side of [-1, 1]) {
+    box(charger, dark, [0.27, 0.017, 0.17], [0.046, 0.128, side * 0.13]);
+    box(charger, frame, [0.028, 0.038, 0.17], [0.18, 0.141, side * 0.13]);
+    box(charger, side < 0 ? chargeLight : lamp, [0.043, 0.009, 0.026], [-0.15, 0.129, side * 0.13]);
+  }
+  box(charger, dark, [0.28, 0.073, 0.16], [0.035, 0.167, -0.13]);
+  box(charger, red, [0.055, 0.014, 0.105], [0.055, 0.205, -0.13]);
+
+  const laptop = new THREE.Group();
+  laptop.position.set(0.02, 1.17, -0.98);
+  laptop.rotation.y = 0.09;
+  pit.add(laptop);
+  box(laptop, silver, [0.48, 0.036, 0.72], [0, 0.019, 0]);
+  box(laptop, frame, [0.097, 0.004, 0.18], [-0.154, 0.039, 0]);
+  const keyboard = canvasPanel(0.62, 0.21, (context, width, height) => {
+    context.fillStyle = "#232c35";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#495764";
+    for (let row = 0; row < 4; row += 1) {
+      for (let column = 0; column < 12; column += 1) {
+        context.fillRect(width * (column + 0.18) / 12, height * (row + 0.18) / 4, width * 0.65 / 12, height * 0.62 / 4);
+      }
+    }
+  }, anisotropy);
+  keyboard.position.set(0.052, 0.04, 0);
+  keyboard.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  laptop.add(keyboard);
+  const laptopLid = new THREE.Group();
+  laptopLid.position.set(0.222, 0.034, 0);
+  laptopLid.rotation.z = -0.19;
+  laptop.add(laptopLid);
+  box(laptopLid, frame, [0.035, 0.45, 0.72], [0, 0.225, 0]);
+  const laptopDisplay = canvasPanel(0.66, 0.39, (context, width, height) => {
+    context.fillStyle = "#162837";
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = "#3a5164";
+    context.fillRect(0, 0, width, height * 0.095);
+    context.fillRect(0, height * 0.095, width * 0.17, height);
+    for (const [row, length] of [0.52, 0.67, 0.44, 0.57, 0.36, 0.59].entries()) {
+      const x = width * (row % 3 === 0 ? 0.24 : 0.29);
+      const y = height * (0.22 + row * 0.111);
+      context.fillStyle = row % 3 === 0 ? "#dfa071" : "#87c3d4";
+      context.fillRect(x, y, width * length * 0.39, height * 0.023);
+      context.fillStyle = "#8da5ba";
+      context.fillRect(x + width * length * 0.39 + width * 0.024, y, width * length * 0.53, height * 0.023);
+    }
+  }, anisotropy);
+  mountPanel(laptopLid, laptopDisplay, -0.018, 0.225);
+
+  const controller = new THREE.Group();
+  controller.position.set(-0.085, 1.17, 0.77);
+  controller.rotation.y = -0.23;
+  controller.scale.set(0.84, 1, 0.84);
+  pit.add(controller);
+  const controllerShape = new THREE.Shape();
+  controllerShape.moveTo(-0.208, 0.181);
+  controllerShape.quadraticCurveTo(-0.28, 0.183, -0.294, 0.092);
+  controllerShape.bezierCurveTo(-0.304, 0.032, -0.321, -0.102, -0.306, -0.163);
+  controllerShape.quadraticCurveTo(-0.297, -0.234, -0.239, -0.218);
+  controllerShape.bezierCurveTo(-0.203, -0.213, -0.185, -0.16, -0.172, -0.132);
+  controllerShape.quadraticCurveTo(0, -0.10, 0.172, -0.132);
+  controllerShape.bezierCurveTo(0.185, -0.16, 0.203, -0.213, 0.239, -0.218);
+  controllerShape.quadraticCurveTo(0.297, -0.234, 0.306, -0.163);
+  controllerShape.bezierCurveTo(0.321, -0.102, 0.304, 0.032, 0.294, 0.092);
+  controllerShape.quadraticCurveTo(0.28, 0.183, 0.208, 0.181);
+  controllerShape.quadraticCurveTo(0, 0.201, -0.208, 0.181);
+  controllerShape.closePath();
+  const shellDepth = 0.064;
+  const shellBevel = 0.023;
+  const controllerFaceY = shellDepth + shellBevel * 2;
+  const gamepad = new THREE.Mesh(new THREE.ExtrudeGeometry(controllerShape, {
+    depth: shellDepth, bevelSize: 0.035, bevelThickness: shellBevel, bevelSegments: 5, curveSegments: 16,
+  }), dark);
+  gamepad.position.y = shellBevel;
+  gamepad.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  controller.add(gamepad);
+  box(controller, frame, [0.235, 0.009, 0.214], [0.041, controllerFaceY + 0.003, 0]);
+  const controllerScreen = new THREE.MeshBasicMaterial({ color: 0x9bac96 });
+  box(controller, controllerScreen, [0.086, 0.004, 0.139], [0.018, controllerFaceY + 0.01, 0]);
+  const stickBase = new THREE.CylinderGeometry(0.054, 0.054, 0.014, 16);
+  const stickCap = new THREE.CylinderGeometry(0.032, 0.022, 0.037, 12);
+  const faceButton = new THREE.CylinderGeometry(0.012, 0.012, 0.008, 10);
+  for (const side of [-1, 1]) {
+    const base = new THREE.Mesh(stickBase, frame);
+    const stick = new THREE.Mesh(stickCap, silver);
+    base.position.set(-0.047, controllerFaceY + 0.003, side * 0.188);
+    stick.position.set(-0.047, controllerFaceY + 0.024, side * 0.188);
+    controller.add(base, stick);
+    for (const [dx, dz] of [[0.023, 0], [-0.023, 0], [0, 0.023], [0, -0.023]]) {
+      const button = new THREE.Mesh(faceButton, red);
+      button.position.set(0.103 + dx, controllerFaceY + 0.003, side * 0.188 + dz);
+      controller.add(button);
+    }
+  }
+
+  // Park the cart beyond the bench end, outside the taped driver box.
+  const cart = new THREE.Group();
+  cart.position.set(0.04, 0, 2.3);
+  pit.add(cart);
+  for (const height of [0.24, 0.69]) {
+    box(cart, frame, [0.82, 0.068, 1.23], [0, height, 0]);
+    box(cart, dark, [0.73, 0.018, 1.14], [0, height + 0.04, 0]);
+  }
+  const casterTire = new THREE.CylinderGeometry(0.075, 0.075, 0.046, 12);
+  const casterHub = new THREE.CylinderGeometry(0.034, 0.034, 0.059, 10);
+  for (const x of [-0.31, 0.31]) {
+    for (const z of [-0.49, 0.49]) {
+      box(cart, silver, [0.055, 0.48, 0.055], [x, 0.445, z]);
+      box(cart, frame, [0.06, 0.114, 0.062], [x, 0.153, z]);
+      const wheel = new THREE.Mesh(casterTire, dark);
+      const hub = new THREE.Mesh(casterHub, silver);
+      for (const part of [wheel, hub]) {
+        part.rotation.z = Math.PI / 2;
+        part.position.set(x, 0.07, z);
+        cart.add(part);
+      }
+    }
+    box(cart, silver, [0.045, 0.25, 0.045], [x, 0.812, 0.54]);
+  }
+  box(cart, red, [0.69, 0.054, 0.059], [0, 0.93, 0.54]);
+
+  const { robot, wheels, goalOutlet, goalFlipPivot, animateMechanisms, armRingPosition, hangHookPosition } = buildVexRobot();
+  robot.scale.setScalar(vexRobotScale);
+  pavilion.add(robot);
+
+  const wallStakes = {
+    red: new THREE.Vector3(center, 0.81 + wallStakeRise, -3.46),
+    blue: new THREE.Vector3(center, 0.81 + wallStakeRise, 3.46),
+    audience: new THREE.Vector3(center - 3.46, 0.8 + wallStakeRise, 0),
+    opposite: new THREE.Vector3(center + 3.46, 0.8 + wallStakeRise, 0),
+  };
+  const intake = new THREE.Vector3(-intakeDepth, 0.14 * vexRobotScale, 0);
+  const discharge = goalOutlet.clone().multiplyScalar(vexRobotScale);
+  const conveyorSlope = Math.atan2(discharge.y - intake.y, discharge.x - intake.x);
+  const flipPivot = goalFlipPivot.clone().multiplyScalar(vexRobotScale);
+  const flipAxis = new THREE.Vector3(0, 0, 1);
+  const workPoint = new THREE.Vector3();
+  const floorPoint = new THREE.Vector3();
+  const seated = new THREE.Vector3();
+  const leanAxis = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const ringUp = new THREE.Vector3();
+  const floorRingAxis = new THREE.Vector3();
+  const latchedHook = hangHookPosition.clone().multiplyScalar(vexRobotScale);
+  const barRise = vexHang.barHeight - latchedHook.y;
+  const liftOffset = new THREE.Vector3();
+  const emptyArmAngle = -0.56;
+  const wallArmSwing = 2.78;
+  const flipAngle = (time: number, score: number) =>
+    -Math.PI * THREE.MathUtils.smoothstep(time, score - goalDropDuration - goalFlipDuration, score - goalDropDuration);
+  const wallDropStart = (intakeEnd: number, score: number, approachEnd = 0) =>
+    Math.max(intakeEnd, score - 0.25, approachEnd);
+
+  function ringClearance(tilt: number) {
+    const sin = Math.sin(tilt);
+    return ringMajorRadius * sin + Math.hypot(ringTubeRadius * sin, ringThickness / 2 * Math.cos(tilt));
+  }
+
+  function placeFloorRing(mesh: THREE.Mesh, { x, z, leanX, leanZ }: FloorRingPose) {
+    const tilt = Math.hypot(leanX, leanZ);
+    mesh.position.set(center + x, fieldY + ringClearance(tilt), z);
+    if (tilt > 0.0001) {
+      floorRingAxis.set(-leanZ / tilt, 0, leanX / tilt);
+      mesh.quaternion.setFromAxisAngle(floorRingAxis, tilt);
+    } else {
+      mesh.quaternion.identity();
+    }
+  }
+
+  function setRun(time: number | null) {
+    roof.visible = time === null;
+    const elapsed = time ?? 0;
+    const pose = vexPose(elapsed);
+    robot.position.set(center + pose.x, fieldY, pose.z);
+    const pitch = vexHangPitch(elapsed);
+    robot.rotation.set(0, pose.yaw, pitch, "YXZ");
+    wheels.forEach((wheel) => {
+      wheel.rotation.z = (pose.travel / vexRobotScale + Math.sign(wheel.position.z) * pose.rotation * 0.408) / 0.112;
+    });
+
+    let clampClosure = 0;
+    goals.forEach((goal, index) => {
+      const { x, z, yaw } = vexGoalPose(index, elapsed);
+      const run = vexGoalRuns[index];
+      const closure = run
+        ? THREE.MathUtils.smoothstep(elapsed, run.contact, run.pickup) *
+          (1 - THREE.MathUtils.smoothstep(elapsed, run.release, run.release + 0.24))
+        : 0;
+      const lean = closure * 0.20;
+      goal.position.set(center + x, fieldY + 0.26 * Math.sin(lean), z);
+      goal.rotation.set(0, yaw, 0);
+      if (run && closure > 0) {
+        const heading = elapsed > run.release ? vexPose(run.release).yaw : pose.yaw;
+        leanAxis.set(Math.sin(heading), 0, Math.cos(heading));
+        goal.quaternion.premultiply(rotation.setFromAxisAngle(leanAxis, lean));
+      }
+      clampClosure = Math.max(clampClosure, closure);
+    });
+    const wallTransfer = vexRingTransfers.find(({ destination, armRaiseStart = 0, score }) =>
+      destination.kind === "wall" && elapsed >= armRaiseStart && elapsed <= score + 0.53);
+    let armAngle = emptyArmAngle;
+    if (wallTransfer?.destination.kind === "wall") {
+      const { score, armRaiseStart, intakeEnd, wallApproachEnd, destination: { wall } } = wallTransfer;
+      const reach = wall === "opposite" || wall === "audience" ? 0.65 : 1;
+      const receive = armRaiseStart === undefined ? 1 : THREE.MathUtils.smoothstep(elapsed, armRaiseStart, armRaiseStart + 0.35);
+      const raise = THREE.MathUtils.smoothstep(elapsed, score - 0.9, score - 0.24);
+      const followThrough = THREE.MathUtils.smoothstep(elapsed, wallDropStart(intakeEnd, score, wallApproachEnd), score);
+      const retract = THREE.MathUtils.smoothstep(elapsed, score + 0.05, score + 0.53);
+      // Keep the fork high over the stake, then swing a little farther down as the ring lands.
+      const scoringAngle = wallArmSwing * (raise * reach + 0.045 * followThrough);
+      armAngle = THREE.MathUtils.lerp(emptyArmAngle, scoringAngle, receive * (1 - retract));
+    }
+    if (elapsed >= vexHang.openStart) {
+      armAngle = THREE.MathUtils.lerp(emptyArmAngle, vexHang.angle, THREE.MathUtils.smoothstep(elapsed, vexHang.openStart, vexHang.reverseStart));
+    }
+    animateMechanisms(vexIntakeTime(elapsed), clampClosure, armAngle);
+    // The beveled hooks ride up onto the bar. Once caught, the locked arm
+    // and chassis swing together around the stationary contact points.
+    robot.position.y += barRise * THREE.MathUtils.smoothstep(elapsed, vexHang.latch - 0.06, vexHang.latch);
+    if (elapsed >= vexHang.latch) {
+      workPoint.copy(latchedHook).applyAxisAngle(flipAxis, pitch);
+      liftOffset.copy(latchedHook).sub(workPoint).applyAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw);
+      robot.position.add(liftOffset);
+    }
+
+    for (const { ring: index, pickup, pullEnd, liftStart, intakeEnd, score, destination, slot, contact, wallApproachEnd } of vexRingTransfers) {
+      const mesh = redRings[index];
+      const startPosition = skillsRedRings[index];
+      if (time === null && !startPosition) {
+        armRingPosition(workPoint).multiplyScalar(vexRobotScale);
+        mesh.position.copy(workPoint).applyAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw).add(robot.position);
+        mesh.rotation.set(0, pose.yaw, armAngle, "YXZ");
+        continue;
+      }
+      if (startPosition && elapsed < pickup) {
+        mesh.position.set(center + startPosition[0], fieldY + 0.034, startPosition[1]);
+        mesh.rotation.set(0, 0, 0);
+        continue;
+      }
+      const goal = destination.kind === "goal" ? goals[destination.goal] : null;
+      if (goal) {
+        seated.set(0, goalStackBase + (slot + 0.5) * ringThickness, 0);
+        seated.applyQuaternion(goal.quaternion).add(goal.position);
+      } else if (destination.kind === "wall") {
+        seated.copy(wallStakes[destination.wall]);
+        seated.y += slot * 0.068;
+      }
+      if (elapsed >= score) {
+        mesh.position.copy(seated);
+        if (goal) mesh.quaternion.copy(goal.quaternion);
+        else mesh.quaternion.identity();
+        continue;
+      }
+      const lift = contact ? THREE.MathUtils.smoothstep(elapsed, liftStart, intakeEnd) : 1;
+      const handoff = THREE.MathUtils.smoothstep(lift, 0.76, 1);
+      if (destination.kind === "wall") armRingPosition(workPoint).multiplyScalar(vexRobotScale).lerp(discharge, 1 - handoff);
+      else workPoint.copy(discharge);
+      if (contact) {
+        const pull = THREE.MathUtils.smoothstep(elapsed, pickup, pullEnd);
+        floorPoint.set(contact.x, 0.034, contact.z);
+        workPoint.lerp(intake, 1 - lift).lerp(floorPoint, 1 - pull);
+      }
+      const conveyorAngle = conveyorSlope * THREE.MathUtils.smoothstep(lift, 0, 0.20) * (1 - handoff);
+      workPoint.applyAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw).add(robot.position);
+      mesh.position.copy(workPoint);
+      if (goal) {
+        // Swing over the outlet around a fixed transverse pivot.
+        const lip = score - goalDropDuration;
+        const angle = flipAngle(elapsed, score);
+        const up = THREE.Object3D.DEFAULT_UP;
+        if (angle !== 0) {
+          mesh.position.copy(discharge).sub(flipPivot).applyAxisAngle(flipAxis, angle).add(flipPivot);
+          mesh.position.applyAxisAngle(up, pose.yaw).add(robot.position);
+        }
+        const fall = Math.max(0, (elapsed - lip) / (score - lip));
+        mesh.position.lerp(seated, fall * fall);
+        mesh.quaternion.setFromAxisAngle(up, pose.yaw);
+        mesh.quaternion.multiply(rotation.setFromAxisAngle(flipAxis, conveyorAngle + angle));
+        ringUp.copy(up).applyQuaternion(goal.quaternion).lerp(up, 1 - fall).normalize();
+        mesh.quaternion.premultiply(rotation.setFromUnitVectors(up, ringUp));
+      } else {
+        const dropStart = wallDropStart(intakeEnd, score, wallApproachEnd);
+        const drop = THREE.MathUtils.smoothstep(elapsed, dropStart, score);
+        mesh.position.lerp(seated, drop);
+        // The fork carries the ring at its own angle. On release, the ring
+        // levels out in the closest horizontal orientation.
+        const heldAngle = conveyorAngle + armAngle * handoff;
+        const seatedAngle = Math.round(heldAngle / Math.PI) * Math.PI;
+        mesh.rotation.set(0, pose.yaw, THREE.MathUtils.lerp(heldAngle, seatedAngle, drop), "YXZ");
+      }
+    }
+
+    for (const { mesh, motion } of cornerRings) {
+      placeFloorRing(mesh, motion.at(elapsed));
+    }
+    for (const [index, motion] of looseRedRings) {
+      placeFloorRing(redRings[index], motion.at(elapsed));
+    }
+    for (const { mesh, rollAxis: axis, release, motion } of blueStacks) {
+      const progress = THREE.MathUtils.clamp((elapsed - release) / blueStackFallDuration, 0, 1);
+      const position = motion.at(elapsed);
+      if (progress === 1) {
+        placeFloorRing(mesh, position);
+        continue;
+      }
+      const tilt = 0.85 * Math.sin(progress * Math.PI);
+      const drop = THREE.MathUtils.smoothstep(progress, 0, 0.65);
+      const height = fieldY + ringClearance(tilt) + ringThickness * (1 - drop);
+      mesh.position.set(center + position.x, height, position.z);
+      mesh.quaternion.setFromAxisAngle(axis, tilt);
+    }
+  }
+
+  setRun(null);
+  return { hotspots: [sign], setRun };
+}
+
 function buildBackdrop(scene: THREE.Scene) {
   const ridge = paint(0x788984);
   ridge.flatShading = true;
@@ -739,7 +1482,7 @@ function buildCockpit(camera: THREE.PerspectiveCamera) {
 
 type PanelProjection = { width: number; height: number; transform: string };
 
-function projectPanel(panel: StationPanel, camera: THREE.Camera, viewport: THREE.Vector2): PanelProjection | null {
+function projectPanel(panel: THREE.Mesh<THREE.PlaneGeometry>, camera: THREE.Camera, viewport: THREE.Vector2): PanelProjection | null {
   const { width, height } = panel.geometry.parameters;
   const toViewport = (x: number, y: number) => {
     const p = new THREE.Vector4(x, y, 0, 1)
@@ -772,7 +1515,7 @@ function projectPanel(panel: StationPanel, camera: THREE.Camera, viewport: THREE
   return { width: cssWidth, height: cssHeight, transform: `matrix3d(${matrix.join(",")})` };
 }
 
-export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection: (id: StationId, projection: PanelProjection | null) => void) {
+export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection: (id: CircuitExhibitId, projection: PanelProjection | null) => void) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -793,7 +1536,8 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   scene.add(camera);
   buildRoad(scene);
   const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
-  const { door, hotspots, screens, titles } = buildGarage(scene, signAnisotropy);
+  const garage = buildGarage(scene, signAnisotropy);
+  const competition = buildVexCompetition(scene, signAnisotropy);
   buildBackdrop(scene);
   const cockpit = buildCockpit(camera);
 
@@ -801,9 +1545,11 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   let target = 0;
   let frame = 0;
   let previous = 0;
-  let garageProgress = 0;
-  let garageOpen = false;
+  let destination: CircuitStopId = "cmr";
+  let destinationProgress = 0;
+  let insideDestination = false;
   let panelsProjected = false;
+  let replayActive = false;
 
   function render() {
     const here = trackPoint(position, RACING_LINE_OFFSET);
@@ -814,36 +1560,46 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     let fov = trackFov;
     let turn = 0;
 
-    if (garageProgress > 0) {
-      turn = THREE.MathUtils.smootherstep(garageProgress, 0, 0.62);
-      const approach = THREE.MathUtils.smootherstep(garageProgress, 0.23, 1);
+    if (destinationProgress > 0) {
+      const { bay } = circuitStops[destination];
+      const atField = destination === "vex";
+      turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
+      const approach = THREE.MathUtils.smootherstep(destinationProgress, 0.23, 1);
       const wideView = THREE.MathUtils.smoothstep(camera.aspect, 0.58, 1.14);
-      const horizontalFraming = THREE.MathUtils.lerp(1.19, 0.67, wideView);
-      const garageFov = Math.max(49, THREE.MathUtils.radToDeg(2 * Math.atan(horizontalFraming / camera.aspect)));
-      const entranceOffset = THREE.MathUtils.lerp(1.66, -2.05, wideView);
+      const horizontalFraming = THREE.MathUtils.lerp(atField ? 0.85 : 1.19, 0.67, wideView);
+      const interiorFov = Math.max(49, THREE.MathUtils.radToDeg(2 * Math.atan(horizontalFraming / camera.aspect)));
+      const entranceOffset = atField ? THREE.MathUtils.lerp(-1.45, -3.6, wideView) : THREE.MathUtils.lerp(1.66, -2.05, wideView);
+      const cameraHeight = atField ? THREE.MathUtils.lerp(3.88, 4.4, wideView) : 2.16;
       camera.position.x = THREE.MathUtils.lerp(camera.position.x, GARAGE_FRONT + entranceOffset, approach);
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.16, approach);
-      camera.position.z = THREE.MathUtils.lerp(camera.position.z, -cmrGarage.bay, approach);
-      lookAt.x = THREE.MathUtils.lerp(lookAt.x, GARAGE_FRONT + 6.7, turn);
-      lookAt.y = THREE.MathUtils.lerp(lookAt.y, 1.95, turn);
-      lookAt.z = THREE.MathUtils.lerp(lookAt.z, -cmrGarage.bay, turn);
-      fov = THREE.MathUtils.lerp(trackFov, garageFov, approach);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, cameraHeight, approach);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, -bay - (atField ? 3.25 : 0), approach);
+      lookAt.x = THREE.MathUtils.lerp(lookAt.x, GARAGE_FRONT + (atField ? 6.05 : 6.7), turn);
+      lookAt.y = THREE.MathUtils.lerp(lookAt.y, atField ? 1.22 : 1.95, turn);
+      lookAt.z = THREE.MathUtils.lerp(lookAt.z, -bay + (atField ? 0.05 : 0), turn);
+      fov = THREE.MathUtils.lerp(trackFov, interiorFov, approach);
     }
 
-    const doorProgress = THREE.MathUtils.smootherstep(garageProgress, 0.22, 0.84);
-    door.visible = doorProgress < 1;
-    door.scale.y = Math.max(0.01, 1 - doorProgress);
+    if (replayActive) {
+      const bay = circuitStops.vex.bay;
+      camera.position.set(GARAGE_FRONT - 0.95, 9.3, -bay - 5.3);
+      lookAt.set(GARAGE_FRONT + 5.08, 0.34, -bay - 0.65);
+      fov = Math.max(48, THREE.MathUtils.radToDeg(2 * Math.atan(0.45 / camera.aspect)));
+    }
+
+    const doorProgress = destination === "cmr" ? THREE.MathUtils.smootherstep(destinationProgress, 0.22, 0.84) : 0;
+    garage.door.visible = doorProgress < 1;
+    garage.door.scale.y = Math.max(0.01, 1 - doorProgress);
     cockpit.position.y = -0.14 - turn * 1.8;
     cockpit.visible = turn < 0.95;
     camera.lookAt(lookAt);
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    const garageSettled = garageProgress === 1 && garageOpen;
+    const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
     if (garageSettled || panelsProjected) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
-      for (const [id, title] of titles) {
-        const projection = garageSettled ? projectPanel(screens[id], camera, viewport) : null;
+      for (const [id, title] of garage.titles) {
+        const projection = garageSettled ? projectPanel(garage.screens[id], camera, viewport) : null;
         onPanelProjection(id, projection);
         // In-world titles remain visible through camera motion and respect scene occlusion.
         title.visible = !projection;
@@ -860,12 +1616,12 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     const trackDone = Math.abs(target - position) < 0.015;
     if (trackDone) position = target;
 
-    const garageStep = garageOpen ? elapsed / 1100 : -elapsed / 820;
-    garageProgress = THREE.MathUtils.clamp(garageProgress + garageStep, 0, 1);
-    const garageDone = garageProgress === Number(garageOpen);
+    const entranceStep = insideDestination ? elapsed / 1100 : -elapsed / 820;
+    destinationProgress = THREE.MathUtils.clamp(destinationProgress + entranceStep, 0, 1);
+    const destinationDone = destinationProgress === Number(insideDestination);
 
     render();
-    frame = trackDone && garageDone ? 0 : requestAnimationFrame(animate);
+    frame = trackDone && destinationDone ? 0 : requestAnimationFrame(animate);
   }
 
   function pause() {
@@ -877,7 +1633,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   function setPosition(distance: number, instant = false) {
     target = distance;
     if (instant) {
-      if (garageProgress === Number(garageOpen)) pause();
+      if (destinationProgress === Number(insideDestination)) pause();
       position = target;
       render();
     } else if (Math.abs(target - position) >= 0.015) {
@@ -891,12 +1647,20 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     frame = requestAnimationFrame(animate);
   }
 
-  function setGarage(open: boolean, instant = false) {
-    garageOpen = open;
+  function setDestination(id: CircuitStopId | null, instant = false) {
+    insideDestination = id !== null;
+    if (id !== "vex" && replayActive) {
+      replayActive = false;
+      competition.setRun(null);
+    }
+    if (id && id !== destination) {
+      destination = id;
+      destinationProgress = 0;
+    }
     if (instant) {
-      garageProgress = Number(open);
+      destinationProgress = Number(insideDestination);
       render();
-    } else if (garageProgress !== Number(open)) {
+    } else if (destinationProgress !== Number(insideDestination)) {
       requestFrame();
     }
   }
@@ -922,9 +1686,16 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
 
   return {
     setPosition,
-    setGarage,
-    hitsGarage(clientX: number, clientY: number) {
-      return hits(clientX, clientY, hotspots);
+    setDestination,
+    setVexReplayTime(time: number | null) {
+      replayActive = time !== null && insideDestination && destination === "vex";
+      competition.setRun(replayActive ? time : null);
+      render();
+    },
+    hitDestination(clientX: number, clientY: number): CircuitStopId | null {
+      if (hits(clientX, clientY, garage.hotspots)) return "cmr";
+      if (hits(clientX, clientY, competition.hotspots)) return "vex";
+      return null;
     },
     destroy() {
       pause();
