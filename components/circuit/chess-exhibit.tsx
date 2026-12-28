@@ -50,18 +50,6 @@ export function ChessExhibit({ dialogRef, active, onClose }: Props) {
       </header>
       <div className={styles.body}>
         <div className={styles.columns}>
-          <div>
-            <ChessGame active={active} />
-            <section className={styles.engineNote} aria-labelledby="chess-engine-title">
-              <h3 id="chess-engine-title">My chess engine</h3>
-              <p>
-                I wrote this engine in C++. Early in the game, it randomly picks from opening lines
-                that match the moves played so far. When it leaves the book, it searches progressively
-                deeper using alpha-beta pruning and evaluates positions based on factors like material,
-                piece mobility, and king safety.
-              </p>
-            </section>
-          </div>
           <section className={styles.story} aria-labelledby="chess-story-title">
             <h3 id="chess-story-title">How chess shaped me</h3>
             <p>
@@ -88,6 +76,18 @@ export function ChessExhibit({ dialogRef, active, onClose }: Props) {
               to solve problems in robotics, computer science, and math.
             </p>
           </section>
+          <div>
+            <ChessGame active={active} />
+            <section className={styles.engineNote} aria-labelledby="chess-engine-title">
+              <h3 id="chess-engine-title">My chess engine</h3>
+              <p>
+                I wrote this engine in C++. Early in the game, it randomly picks from opening lines
+                that match the moves played so far. When it leaves the book, it searches progressively
+                deeper using alpha-beta pruning and evaluates positions based on factors like material,
+                piece mobility, and king safety.
+              </p>
+            </section>
+          </div>
         </div>
 
         <section className={styles.gallery} aria-labelledby="chess-gallery-title">

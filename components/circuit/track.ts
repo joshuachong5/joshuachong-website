@@ -10,7 +10,7 @@ export const RACING_LINE_OFFSET = -0.705;
 export const circuitStops = {
   cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24 },
   vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80 },
-  chess: { label: "Chess", shortName: "the analysis room", interior: "Analysis room", bay: 178, stop: 149 },
+  chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139 },
 };
 
 export type CircuitStopId = keyof typeof circuitStops;

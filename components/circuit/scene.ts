@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildChessRoom } from "./chess-room";
+import { buildChessPlaza } from "./chess-plaza";
 import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
 import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
 import { buildVexRobot } from "./vex-robot";
@@ -1492,7 +1492,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
-  const chessRoom = buildChessRoom(scene, signAnisotropy);
+  const chess = buildChessPlaza(scene, signAnisotropy);
   buildBackdrop(scene);
   const cockpit = buildCockpit(camera);
 
@@ -1517,7 +1517,6 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     onArrival: () => void;
   } | null = null;
   const chessPosition = new THREE.Vector3();
-  const chessLookAt = chessRoom.room.localToWorld(new THREE.Vector3(5.7, 1.47, 0));
   const { stop: chessStop, bay: chessBay } = circuitStops.chess;
 
   function render() {
@@ -1525,7 +1524,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     const heading = trackHeading(position);
     camera.position.set(here.x, 1.74, -here.y);
     lookAt.set(here.x + 13 * Math.sin(heading), 0.82, -here.y - 13 * Math.cos(heading));
-    // Use the field of view to fit the roadside entrance while the cockpit faces the track.
+    // Use the field of view to fit the roadside plaza while the cockpit faces the track.
     const approachToChess = THREE.MathUtils.smootherstep(position, chessStop - 36, chessStop - 7)
       * (1 - THREE.MathUtils.smootherstep(position, chessStop + 7, chessBay));
     const baseFov = camera.aspect < 0.8 ? 77 : 60;
@@ -1537,12 +1536,12 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     if (destinationProgress > 0 && destination === "chess") {
       turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
       const approach = THREE.MathUtils.smootherstep(destinationProgress, 0.23, 1);
-      const interiorPortrait = 1 - THREE.MathUtils.smoothstep(camera.aspect, 0.54, 1.05);
-      chessRoom.room.localToWorld(chessPosition.set(1.7 - 0.55 * interiorPortrait, 2.75, 0));
+      const portrait = 1 - THREE.MathUtils.smoothstep(camera.aspect, 0.54, 1.05);
+      chess.plaza.localToWorld(chessPosition.set(-3.55 - 0.55 * portrait, 6.1 + 0.25 * portrait, 0));
       camera.position.lerp(chessPosition, approach);
-      lookAt.lerp(chessLookAt, turn);
-      const interiorFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.45 / camera.aspect)));
-      fov = THREE.MathUtils.lerp(trackFov, interiorFov, approach);
+      lookAt.lerp(chess.focus, turn);
+      const plazaFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.51 / camera.aspect)));
+      fov = THREE.MathUtils.lerp(trackFov, plazaFov, approach);
     } else if (destinationProgress > 0) {
       const { bay } = circuitStops[destination];
       const atField = destination === "vex";
@@ -1599,7 +1598,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     }
     panelsProjected = garageSettled;
     if (chessSettled || chessBoardProjected) {
-      onPanelProjection("chess-board", chessSettled ? projectPanel(chessRoom.board, camera, viewport) : null);
+      onPanelProjection("chess-board", chessSettled ? projectPanel(chess.board, camera, viewport) : null);
     }
     chessBoardProjected = chessSettled;
     renderer.render(scene, camera);
@@ -1735,7 +1734,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     hitDestination(clientX: number, clientY: number): CircuitStopId | null {
       if (hits(clientX, clientY, garage.hotspots)) return "cmr";
       if (hits(clientX, clientY, competition.hotspots)) return "vex";
-      if (hits(clientX, clientY, chessRoom.hotspots)) return "chess";
+      if (hits(clientX, clientY, chess.hotspots)) return "chess";
       return null;
     },
     destroy() {

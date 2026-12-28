@@ -264,7 +264,7 @@ export function Circuit() {
     actionLabel = {
       cmr: "Open garage",
       vex: "Visit field",
-      chess: "Enter analysis room",
+      chess: "Visit chess plaza",
     }[currentStop];
     onAction = () => visitStop(currentStop);
   } else if (ending) {
@@ -366,7 +366,7 @@ export function Circuit() {
           type="button"
           className={`${styles.stationPanel} ${styles.chessBoard}`}
           hidden
-          aria-label="View chess exhibit"
+          aria-label="Read my chess story"
           aria-haspopup="dialog"
           aria-controls="chess-exhibit"
           onClick={() => {
@@ -374,7 +374,7 @@ export function Circuit() {
             setChessExhibitOpen(true);
           }}
         >
-          <span aria-hidden="true">View details ↗</span>
+          <span aria-hidden="true">Read my chess story ↗</span>
         </button>
 
         {openStop === "cmr" && (
