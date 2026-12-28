@@ -144,6 +144,83 @@ function buildParkFurniture(plaza: THREE.Group) {
   }
 }
 
+function buildPlazaGarden(plaza: THREE.Group) {
+  const lawn = paint(0x627547);
+  const stones = [paint(0x837e69), paint(0x969079), paint(0xa19b83)];
+  const cap = paint(0xb6ab91);
+  const shrubs = [paint(0x4a663d), paint(0x6f824b), paint(0x788b56)];
+  const shrubGeometry = new THREE.IcosahedronGeometry(1, 1);
+
+  // Leave the track-facing half of the plaza open and wrap the planting bed around the far corner.
+  const bank = new THREE.Shape();
+  [[12.65, -6.7], [14.9, -6.6], [15.95, -5.5], [16.35, 5.05], [15.08, 8.35],
+    [12.4, 9.12], [8.28, 8.75], [7.15, 7.62], [7.6, 6.35], [12.7, 6.35]].forEach(([x, z], index) => {
+    if (index === 0) bank.moveTo(x, -z);
+    else bank.lineTo(x, -z);
+  });
+  bank.closePath();
+  const bed = new THREE.Mesh(new THREE.ExtrudeGeometry(bank, {
+    depth: 0.23, bevelEnabled: true, bevelThickness: 0.065, bevelSize: 0.12, bevelSegments: 1,
+  }), lawn);
+  bed.rotation.x = -Math.PI / 2;
+  bed.position.y = -0.1;
+  plaza.add(bed);
+
+  function buildWall(x: number, z: number, angle: number, length: number) {
+    const section = new THREE.Group();
+    section.position.set(x, 0, z);
+    section.rotation.y = angle;
+    plaza.add(section);
+
+    box(section, stones[0], [0.42, 0.47, length], [0, 0.22, 0]);
+    const count = Math.round(length / 0.78);
+    const width = length / count;
+    for (let index = 0; index < count; index += 1) {
+      const center = -length / 2 + (index + 0.5) * width;
+      box(section, stones[index % stones.length], [0.46, 0.21, width - 0.035], [0, 0.12, center]);
+      box(section, stones[(index + 1) % stones.length], [0.46, 0.21, width - 0.034], [0, 0.35, center - 0.1]);
+      box(section, cap, [0.58, 0.105, width - 0.022], [0, 0.51, center]);
+    }
+  }
+
+  buildWall(13.04, -0.03, 0, 13.23);
+  buildWall(10.39, 6.64, Math.PI / 2, 5.3);
+
+  for (const [x, z, spread] of [
+    [13.94, -5.82, 0.61], [14.12, -3.12, 0.72], [14.24, 0.22, 0.58],
+    [14.48, 3.50, 0.81], [14.0, 6.2, 0.68], [11.83, 7.73, 0.66], [9.08, 7.42, 0.52],
+  ]) {
+    shrubs.forEach((material, index) => {
+      const mound = new THREE.Mesh(shrubGeometry, material);
+      mound.position.set(x + Math.sin(index * 2.5) * spread * 0.48, 0.3 + spread * 0.16,
+        z + (index - 1) * spread * 0.56);
+      mound.scale.set(spread * 0.83, spread * (0.58 + index * 0.06), spread * 0.76);
+      plaza.add(mound);
+    });
+  }
+
+  const grass = new THREE.BufferGeometry();
+  const blades: number[] = [];
+  for (const [x, z, height] of [
+    [13.6, -4.56, 0.73], [13.74, -2.14, 0.79], [14.03, -0.95, 0.62], [13.66, 1.5, 0.72],
+    [13.81, 2.41, 0.88], [13.64, 4.7, 0.71], [14.92, 5.41, 0.82], [12.93, 7.55, 0.7],
+    [10.57, 7.23, 0.74], [8.35, 7.32, 0.62],
+  ]) {
+    for (let blade = 0; blade < 13; blade += 1) {
+      const angle = blade * 2.4;
+      const dx = Math.cos(angle);
+      const dz = Math.sin(angle);
+      const reach = 0.17 + (blade % 5) * 0.052;
+      const top = 0.14 + height * (0.62 + (blade % 4) * 0.12);
+      blades.push(x + dz * 0.045, 0.13, z - dx * 0.045,
+        x - dz * 0.045, 0.13, z + dx * 0.045, x + dx * reach, top, z + dz * reach);
+    }
+  }
+  grass.setAttribute("position", new THREE.Float32BufferAttribute(blades, 3));
+  grass.computeVertexNormals();
+  plaza.add(new THREE.Mesh(grass, new THREE.MeshStandardMaterial({ color: 0xa49b5e, side: THREE.DoubleSide, roughness: 1 })));
+}
+
 export function buildChessPlaza(scene: THREE.Scene, anisotropy: number) {
   const { bay } = circuitStops.chess;
   const origin = trackPoint(bay, -9.4);
@@ -168,6 +245,7 @@ export function buildChessPlaza(scene: THREE.Scene, anisotropy: number) {
 
   const board = buildChessBoard(plaza);
   buildParkFurniture(plaza);
+  buildPlazaGarden(plaza);
 
   const roadsideSign = new THREE.Group();
   roadsideSign.position.set(0.06, 0, -5.62);

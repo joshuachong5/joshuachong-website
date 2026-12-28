@@ -170,7 +170,7 @@
   position: absolute;
   top: clamp(1.75rem, 5vh, 3.75rem);
   right: var(--side);
-  z-index: 1;
+  z-index: 3;
 }
 
 .mapToggle,

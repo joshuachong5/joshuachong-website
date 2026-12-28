@@ -1624,10 +1624,10 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     const trackDone = Math.abs(target - position) < 0.015;
     if (trackDone) position = target;
 
-    const entranceStep = insideDestination ? elapsed / entranceDuration : -elapsed / (travel ? 580 : 820);
+    const entranceStep = insideDestination ? elapsed / entranceDuration : -elapsed / (travel ? 500 : 820);
     destinationProgress = THREE.MathUtils.clamp(destinationProgress + entranceStep, 0, 1);
     if (replayExit > 0) {
-      replayExit = Math.max(0, replayExit - elapsed / 400);
+      replayExit = Math.max(0, replayExit - elapsed / 350);
       if (replayExit === 0) competition.setRun(null);
     }
 
@@ -1662,7 +1662,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
 
   function setDestination(id: CircuitStopId | null, instant = false, fromTravel = false) {
     insideDestination = id !== null;
-    entranceDuration = fromTravel ? 780 : 1100;
+    entranceDuration = fromTravel ? 680 : 1100;
     if (id !== "vex" && replayActive) {
       replayActive = false;
       if (replayExit === 0) competition.setRun(null);
@@ -1711,7 +1711,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
         start: position,
         end,
         elapsed: 0,
-        duration: THREE.MathUtils.clamp(560 + Math.abs(end - position) * 6, 620, 1320),
+        duration: THREE.MathUtils.clamp(480 + Math.abs(end - position) * 5.2, 540, 1150),
         onPosition,
         onArrival,
       };

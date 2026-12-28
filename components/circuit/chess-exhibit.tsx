@@ -5,14 +5,14 @@ import styles from "./chess-exhibit.module.css";
 
 const photos = [
   { id: "early", caption: "Early chess, 2013", alt: "Joshua reaching to move a piece on a chessboard", width: 960, height: 1440 },
-  { id: "may-2013-tournament", caption: "U.S. Junior Open Chess Championship", alt: "Joshua at the near end of a row of tournament boards", width: 1440, height: 1080 },
-  { id: "grade-nationals-2013", caption: "National K–12 Grade Championships", alt: "Joshua writing on his scoresheet in front of the chessboard", width: 1080, height: 1440 },
-  { id: "world-youth", caption: "FIDE World Youth & Cadets Chess Championships", alt: "Joshua shaking hands with an opponent across the board", width: 1440, height: 1080 },
-  { id: "world-youth-portrait", caption: "FIDE World Youth & Cadets Chess Championships", alt: "Joshua at a tournament board with a scoresheet and pen", width: 1080, height: 1440 },
-  { id: "supernationals-2017", caption: "SuperNationals VI", alt: "Joshua holding a pen beside his board in a packed tournament hall", width: 1440, height: 1080 },
-  { id: "pan-american-game", caption: "28th Pan-American Youth Chess Championships", alt: "Joshua recording a move on his scoresheet during play", width: 1080, height: 1440 },
-  { id: "pan-american-portrait", caption: "28th Pan-American Youth Chess Championships", alt: "Joshua seated behind a chessboard in the tournament hall", width: 1080, height: 1440 },
-  { id: "world-cadet-2017", caption: "FIDE World Cadets Chess Championship", alt: "Joshua seated at the board beside the under-10 sign", width: 1440, height: 1080 },
+  { id: "may-2013-tournament", caption: "U.S. Junior Open Chess Championship, Tarrytown, New York · 2013", alt: "Joshua at the near end of a row of tournament boards", width: 1440, height: 1080 },
+  { id: "grade-nationals-2013", caption: "National K–12 Grade Championships, Lake Buena Vista, Florida · 2013", alt: "Joshua writing on his scoresheet in front of the chessboard", width: 1080, height: 1440 },
+  { id: "world-youth", caption: "FIDE World Youth & Cadets Chess Championships, Porto Carras, Greece · 2015", alt: "Joshua shaking hands with an opponent across the board", width: 1440, height: 1080 },
+  { id: "world-youth-portrait", caption: "FIDE World Youth & Cadets Chess Championships, Porto Carras, Greece · 2015", alt: "Joshua at a tournament board with a scoresheet and pen", width: 1080, height: 1440 },
+  { id: "supernationals-2017", caption: "SuperNationals VI, Nashville, Tennessee · 2017", alt: "Joshua holding a pen beside his board in a packed tournament hall", width: 1440, height: 1080 },
+  { id: "pan-american-game", caption: "28th Pan-American Youth Chess Championships, San José, Costa Rica · 2017", alt: "Joshua recording a move on his scoresheet during play", width: 1080, height: 1440 },
+  { id: "pan-american-portrait", caption: "28th Pan-American Youth Chess Championships, San José, Costa Rica · 2017", alt: "Joshua seated behind a chessboard in the tournament hall", width: 1080, height: 1440 },
+  { id: "world-cadet-2017", caption: "FIDE World Cadets Chess Championship, Poços de Caldas, Brazil · 2017", alt: "Joshua seated at the board beside the under-10 sign", width: 1440, height: 1080 },
 ];
 
 type Props = {
@@ -81,10 +81,14 @@ export function ChessExhibit({ dialogRef, active, onClose }: Props) {
             <section className={styles.engineNote} aria-labelledby="chess-engine-title">
               <h3 id="chess-engine-title">My chess engine</h3>
               <p>
-                I wrote this engine in C++. Early in the game, it randomly picks from opening lines
-                that match the moves played so far. When it leaves the book, it searches progressively
-                deeper using alpha-beta pruning and evaluates positions based on factors like material,
-                piece mobility, and king safety.
+                I wrote this engine in C++. It tests candidate moves against the opponent’s strongest
+                replies, searching one move deeper at a time. It uses alpha-beta pruning to skip lines
+                that can’t change which move it chooses.
+              </p>
+              <p>
+                To score a position, it weighs material, how freely the pieces can move, and how safe
+                each king is. It also looks beyond the usual search depth at tactical moves like
+                captures so it can judge a position after the dust settles.
               </p>
             </section>
           </div>
