@@ -70,10 +70,6 @@
   height: 100%;
 }
 
-.run[data-open-stop] .vignette {
-  background: linear-gradient(180deg, #101c2952, transparent 25%, transparent 72%, #101821d9);
-}
-
 .scenery {
   z-index: -2;
   background: linear-gradient(#688aa9, #9cbbc9 38%, #d8ceae 64%, #8c9588 65%);
@@ -97,10 +93,29 @@
 .vignette {
   z-index: -1;
   pointer-events: none;
+}
+
+.vignette::before,
+.vignette::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transition: opacity 450ms ease;
+}
+
+.vignette::before {
   background:
     linear-gradient(180deg, #101c29c9, #121c2a18 40%, transparent 63%, #11192376 83%, #101821f5),
     linear-gradient(100deg, #121b2990, transparent 47%);
 }
+
+.vignette::after {
+  background: linear-gradient(180deg, #101c2952, transparent 25%, transparent 72%, #101821d9);
+  opacity: 0;
+}
+
+.run[data-open-stop] .vignette::before { opacity: 0; }
+.run[data-open-stop] .vignette::after { opacity: 1; }
 
 .intro {
   position: absolute;
@@ -155,7 +170,7 @@
   position: absolute;
   top: clamp(1.75rem, 5vh, 3.75rem);
   right: var(--side);
-  z-index: 1;
+  z-index: 3;
 }
 
 .mapToggle,
@@ -329,13 +344,13 @@
   pointer-events: auto;
 }
 
-.run[data-open-stop="vex"] .actions .action {
+.run:is([data-open-stop="vex"], [data-open-stop="chess"]) .actions .action {
   background: #172430;
   color: var(--light);
   box-shadow: inset 0 0 0 1px #678298;
 }
 
-.run[data-open-stop="vex"] .actions .action:hover { background: #304255; }
+.run:is([data-open-stop="vex"], [data-open-stop="chess"]) .actions .action:hover { background: #304255; }
 
 .stationPanel {
   position: absolute;
@@ -343,6 +358,43 @@
   z-index: 1;
   container-type: inline-size;
   transform-origin: 0 0;
+}
+
+.chessBoard {
+  border-radius: 0.2rem;
+  cursor: pointer;
+}
+
+.chessBoard[hidden],
+.run:not([data-open-stop="chess"]) .chessBoard {
+  display: none;
+}
+
+.chessBoard span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0.33rem;
+  padding: 0.28rem 0.56rem;
+  border: 1px solid #d7ab75;
+  border-radius: 0.3rem;
+  background: #202d2a;
+  color: #ffe3b9;
+  font-size: clamp(0.57rem, 4cqw, 0.77rem);
+  font-weight: 680;
+  white-space: nowrap;
+}
+
+.chessBoard:hover,
+.run .chessBoard:focus-visible {
+  outline: 2px solid #f6c985;
+  outline-offset: 0;
+}
+
+.chessBoard:hover span,
+.chessBoard:focus-visible span {
+  background: #f6c985;
+  color: #232a26;
 }
 
 .exhibitMonitor {
@@ -632,7 +684,7 @@
   scrollbar-gutter: stable;
 }
 
-:global(html):has(.run[data-open-stop]) {
+:global(html):has(.run:is([data-open-stop], [data-traveling])) {
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -717,6 +769,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .vignette::before,
+  .vignette::after {
+    transition: none;
+  }
+
   .run {
     height: auto;
   }

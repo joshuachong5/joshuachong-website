@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
+import { ChessExhibit } from "./chess-exhibit";
 import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
 import { SlamStation } from "./slam-station";
@@ -38,11 +39,13 @@ export function Circuit() {
   const slamDialog = useRef<HTMLDialogElement>(null);
   const leadershipDialog = useRef<HTMLDialogElement>(null);
   const robotDialog = useRef<HTMLDialogElement>(null);
+  const chessDialog = useRef<HTMLDialogElement>(null);
   const vexExhibitAction = useRef<HTMLButtonElement>(null);
   const stationPanels = useRef<Partial<Record<CircuitExhibitId, HTMLElement | null>>>({});
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
   const position = useRef(0);
   const destinationView = useRef<CircuitStopId | null>(null);
+  const pendingDestination = useRef<CircuitStopId | null>(null);
 
   const [distance, setDistance] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -50,6 +53,7 @@ export function Circuit() {
   const [openStop, setOpenStop] = useState<CircuitStopId | null>(null);
   const [pendingStop, setPendingStop] = useState<CircuitStopId | null>(null);
   const [robotExhibitOpen, setRobotExhibitOpen] = useState(false);
+  const [chessExhibitOpen, setChessExhibitOpen] = useState(false);
   const [replayingVex, setReplayingVex] = useState(false);
 
   const currentStop = openStop ?? circuitStopIds.find((id) => isNearStop(distance, id)) ?? null;
@@ -57,12 +61,12 @@ export function Circuit() {
   const ending = distance >= TRACK_LENGTH - 0.5;
   const trackSection = starting ? "Pit entry" : ending ? "Turn 1 exit" : trackHeading(distance) > 0 ? "Turn 1" : "Pit straight";
 
-  const finishVisit = useEffectEvent((offset: number, length: number) => {
-    // The browser may round the target scroll offset to the nearest pixel.
-    if (pendingStop && Math.abs(offset - circuitStops[pendingStop].stop / TRACK_LENGTH * length) <= 1) {
-      lookIntoStop(pendingStop);
-    }
-  });
+  const cancelVisit = useCallback(() => {
+    if (!pendingDestination.current) return;
+    pendingDestination.current = null;
+    scene.current?.cancelTravel();
+    setPendingStop(null);
+  }, []);
 
   useEffect(() => {
     const element = canvas.current;
@@ -75,9 +79,11 @@ export function Circuit() {
       slamDialog.current?.close();
       leadershipDialog.current?.close();
       robotDialog.current?.close();
+      chessDialog.current?.close();
       scene.current?.destroy();
       scene.current = null;
       destinationView.current = null;
+      pendingDestination.current = null;
       setOpenStop(null);
       setPendingStop(null);
       setReplayingVex(false);
@@ -117,7 +123,7 @@ export function Circuit() {
     if (!runElement || !stageElement) return;
 
     function followScroll(instant = false) {
-      if (media.matches || destinationView.current || !runElement || !stageElement) return;
+      if (media.matches || destinationView.current || pendingDestination.current || !runElement || !stageElement) return;
       const { start, length } = scrollRange(runElement, stageElement);
       const offset = window.scrollY - start;
       const progress = Math.max(0, Math.min(1, offset / length));
@@ -127,14 +133,12 @@ export function Circuit() {
         setDistance(next);
         scene.current?.setPosition(next, instant);
       }
-
-      finishVisit(offset, length);
     }
 
     function syncMotion() {
       setReducedMotion(media.matches);
       if (media.matches) {
-        setPendingStop(null);
+        cancelVisit();
         scene.current?.setPosition(position.current, true);
         scene.current?.setDestination(destinationView.current, true);
       } else if (runElement && stageElement) {
@@ -142,16 +146,8 @@ export function Circuit() {
       }
     }
 
-    function cancelVisit() {
-      setPendingStop(null);
-    }
-
-    function onScrollEnd() {
-      followScroll();
-      cancelVisit();
-    }
-
     function onScrollKey(event: KeyboardEvent) {
+      if (event.target instanceof Element && event.target.closest("button, a, input, select")) return;
       if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) cancelVisit();
     }
 
@@ -162,38 +158,31 @@ export function Circuit() {
     media.addEventListener("change", syncMotion);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
-    document.addEventListener("scrollend", onScrollEnd);
     window.addEventListener("wheel", cancelVisit, { passive: true });
-    window.addEventListener("pointerdown", cancelVisit);
+    stageElement.addEventListener("touchmove", cancelVisit, { passive: true });
     window.addEventListener("keydown", onScrollKey);
 
     return () => {
       media.removeEventListener("change", syncMotion);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
-      document.removeEventListener("scrollend", onScrollEnd);
       window.removeEventListener("wheel", cancelVisit);
-      window.removeEventListener("pointerdown", cancelVisit);
+      stageElement.removeEventListener("touchmove", cancelVisit);
       window.removeEventListener("keydown", onScrollKey);
     };
-  }, []);
+  }, [cancelVisit]);
 
   useEffect(() => {
     if (openStop) trackAction.current?.focus({ preventScroll: true });
   }, [openStop]);
 
-  useLayoutEffect(() => {
-    // Wait for the current interior to release the scroll lock before driving on.
-    if (!pendingStop || !run.current || !stage.current) return;
-    scrollToDistance(run.current, stage.current, circuitStops[pendingStop].stop, "smooth");
-  }, [pendingStop]);
-
   function lookIntoStop(id: CircuitStopId | null) {
-    setPendingStop(null);
+    const fromTravel = id !== null && pendingDestination.current === id;
+    cancelVisit();
     if (id !== "vex") setReplayingVex(false);
     destinationView.current = id;
     setOpenStop(id);
-    scene.current?.setDestination(id, window.matchMedia(reducedMotionQuery).matches);
+    scene.current?.setDestination(id, window.matchMedia(reducedMotionQuery).matches, fromTravel);
   }
 
   function startVexReplay() {
@@ -229,17 +218,35 @@ export function Circuit() {
   }
 
   function visitStop(id: CircuitStopId) {
-    if (destinationView.current === id || pendingStop === id) return;
+    if (destinationView.current === id || pendingDestination.current === id) return;
+    const instant = window.matchMedia(reducedMotionQuery).matches;
     if (view === "unavailable") {
       jump(circuitStops[id].stop);
-    } else if (isNearStop(position.current, id)) {
+    } else if (!destinationView.current && !pendingDestination.current && isNearStop(position.current, id)) {
       lookIntoStop(id);
-    } else if (window.matchMedia(reducedMotionQuery).matches) {
-      jump(circuitStops[id].stop);
+    } else if (instant || !scene.current) {
+      cancelVisit();
+      const next = circuitStops[id].stop;
+      position.current = next;
+      setDistance(next);
+      if (!instant && run.current && stage.current) {
+        scrollToDistance(run.current, stage.current, next);
+      }
+      scene.current?.setPosition(next, true);
       lookIntoStop(id);
     } else {
-      if (destinationView.current) lookIntoStop(null);
+      destinationView.current = null;
+      pendingDestination.current = id;
+      setOpenStop(null);
       setPendingStop(id);
+      setReplayingVex(false);
+      const runElement = run.current;
+      const stageElement = stage.current;
+      scene.current.travelTo(id, (next) => {
+        position.current = next;
+        setDistance(next);
+        if (runElement && stageElement) scrollToDistance(runElement, stageElement, next);
+      }, () => lookIntoStop(id));
     }
   }
 
@@ -254,7 +261,11 @@ export function Circuit() {
     actionLabel = "Visit CMR garage";
     onAction = () => visitStop("cmr");
   } else if (currentStop && view === "ready") {
-    actionLabel = currentStop === "cmr" ? "Open garage" : "Visit field";
+    actionLabel = {
+      cmr: "Open garage",
+      vex: "Visit field",
+      chess: "Visit chess plaza",
+    }[currentStop];
     onAction = () => visitStop(currentStop);
   } else if (ending) {
     actionLabel = "Back to start";
@@ -268,11 +279,13 @@ export function Circuit() {
       className={styles.run}
       aria-labelledby="circuit-title"
       data-open-stop={openStop ?? undefined}
+      data-traveling={pendingStop ?? undefined}
       data-vex-replay={replayingVex || undefined}
       onKeyDown={(event) => {
-        if (!openStop || event.defaultPrevented || event.key !== "Escape") return;
+        if ((!openStop && !pendingStop) || event.defaultPrevented || event.key !== "Escape") return;
         event.preventDefault();
-        if (replayingVex) closeVexReplay();
+        if (pendingStop) cancelVisit();
+        else if (replayingVex) closeVexReplay();
         else returnToTrack();
       }}
     >
@@ -283,11 +296,11 @@ export function Circuit() {
             ref={canvas}
             className={styles.scene}
             onPointerMove={(event) => {
-              const hit = !openStop && scene.current?.hitDestination(event.clientX, event.clientY);
+              const hit = !openStop && !pendingStop && scene.current?.hitDestination(event.clientX, event.clientY);
               event.currentTarget.style.cursor = hit ? "pointer" : "";
             }}
             onClick={(event) => {
-              if (openStop) return;
+              if (openStop || pendingStop) return;
               const hit = scene.current?.hitDestination(event.clientX, event.clientY);
               if (hit) visitStop(hit);
             }}
@@ -348,6 +361,22 @@ export function Circuit() {
           );
         })}
 
+        <button
+          ref={(element) => { stationPanels.current["chess-board"] = element; }}
+          type="button"
+          className={`${styles.stationPanel} ${styles.chessBoard}`}
+          hidden
+          aria-label="Read my chess story"
+          aria-haspopup="dialog"
+          aria-controls="chess-exhibit"
+          onClick={() => {
+            chessDialog.current?.showModal();
+            setChessExhibitOpen(true);
+          }}
+        >
+          <span aria-hidden="true">Read my chess story ↗</span>
+        </button>
+
         {openStop === "cmr" && (
           <ul className="sr-only" aria-label="Garage project stations">
             {projectStations.map((station) => <li key={station.id}>{station.sign.join(" ")}</li>)}
@@ -402,6 +431,7 @@ export function Circuit() {
       <SlamStation dialogRef={slamDialog} />
       <LeadershipStation dialogRef={leadershipDialog} />
       <VexExhibit dialogRef={robotDialog} open={robotExhibitOpen} onClose={() => setRobotExhibitOpen(false)} onReplay={startVexReplay} />
+      <ChessExhibit dialogRef={chessDialog} active={chessExhibitOpen} onClose={() => setChessExhibitOpen(false)} />
     </main>
   );
 }

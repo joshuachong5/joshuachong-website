@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { buildChessPlaza } from "./chess-plaza";
+import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
 import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
 import { buildVexRobot } from "./vex-robot";
 import { blueCornerRings, blueGoalRings, blueStackBases, goalDropDuration, goalFlipDuration, intakeDepth, skillsGoals, skillsRedRings, vexGoalPose, vexGoalRuns, vexHang, vexHangPitch, vexIntakeTime, vexPose, vexRingRadius, vexRingTransfers, vexRobotScale } from "./vex-run";
@@ -9,19 +11,6 @@ import { circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, T
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
 const GARAGE_WIDTH = 15.6;
-
-function paint(color: number, roughness = 0.88) {
-  return new THREE.MeshStandardMaterial({ color, roughness });
-}
-
-function box(parent: THREE.Object3D, material: THREE.Material, size: number[], position: number[]) {
-  const [width, height, depth] = size;
-  const [x, y, z] = position;
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
-  return mesh;
-}
 
 function ribbon(parent: THREE.Object3D, material: THREE.Material, from: number, to: number, left: number, right: number, height: number) {
   const sections = Math.ceil((to - from) / 1.8);
@@ -63,8 +52,8 @@ function buildRoad(scene: THREE.Scene) {
   ribbon(scene, white, -20, end, 5.11, 5.22, 0.024);
   ribbon(scene, guideEdge, -20, end, RACING_LINE_OFFSET - 0.235, RACING_LINE_OFFSET + 0.235, 0.027);
   ribbon(scene, guide, -20, end, RACING_LINE_OFFSET - 0.145, RACING_LINE_OFFSET + 0.145, 0.029);
-  for (const { bay } of Object.values(circuitStops)) {
-    box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -bay]);
+  for (const id of ["cmr", "vex"] as const) {
+    box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -circuitStops[id].bay]);
   }
 
   for (let distance = 3; distance < 104; distance += 5) {
@@ -91,41 +80,6 @@ function buildRoad(scene: THREE.Scene) {
   for (let distance = -15; distance < 98; distance += 5) {
     box(scene, posts, [0.14, 0.8, 0.14], [-7.3, 0.38, -distance]);
   }
-}
-
-function canvasPanel(width: number, height: number, draw: (context: CanvasRenderingContext2D, width: number, height: number) => void, anisotropy = 1) {
-  const canvas = document.createElement("canvas");
-  canvas.height = 320;
-  canvas.width = Math.min(4096, Math.round(canvas.height * width / height));
-  const context = canvas.getContext("2d");
-  const material = new THREE.MeshBasicMaterial({ color: 0x18252e, toneMapped: false });
-
-  if (context) {
-    draw(context, canvas.width, canvas.height);
-    material.color.set(0xffffff);
-    material.map = new THREE.CanvasTexture(canvas);
-    material.map.colorSpace = THREE.SRGBColorSpace;
-    material.map.anisotropy = anisotropy;
-  }
-
-  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-}
-
-function signPanel(lines: readonly string[], width: number, height: number, { trimColor = "#f4b962", fontSize = 108, anisotropy = 1 } = {}) {
-  return canvasPanel(width, height, (context, panelWidth, panelHeight) => {
-    context.fillStyle = "#18252e";
-    context.fillRect(0, 0, panelWidth, panelHeight);
-    context.fillStyle = trimColor;
-    context.fillRect(0, 0, panelWidth, 12);
-    context.fillStyle = "#f6f3ea";
-    context.font = `700 ${fontSize}px sans-serif`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    lines.forEach((line, row) => {
-      const y = 164 + (row - (lines.length - 1) / 2) * 112;
-      context.fillText(line, panelWidth / 2, y, panelWidth - 40);
-    });
-  }, anisotropy);
 }
 
 function mountPanel<T extends THREE.Mesh>(parent: THREE.Group, panel: T, x: number, y: number): T {
@@ -1538,6 +1492,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
+  const chess = buildChessPlaza(scene, signAnisotropy);
   buildBackdrop(scene);
   const cockpit = buildCockpit(camera);
 
@@ -1547,20 +1502,47 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   let previous = 0;
   let destination: CircuitStopId = "cmr";
   let destinationProgress = 0;
+  let entranceDuration = 1100;
   let insideDestination = false;
   let panelsProjected = false;
+  let chessBoardProjected = false;
   let replayActive = false;
+  let replayExit = 0;
+  let travel: {
+    start: number;
+    end: number;
+    elapsed: number;
+    duration: number;
+    onPosition: (distance: number) => void;
+    onArrival: () => void;
+  } | null = null;
+  const chessPosition = new THREE.Vector3();
+  const { stop: chessStop, bay: chessBay } = circuitStops.chess;
 
   function render() {
     const here = trackPoint(position, RACING_LINE_OFFSET);
     const heading = trackHeading(position);
     camera.position.set(here.x, 1.74, -here.y);
     lookAt.set(here.x + 13 * Math.sin(heading), 0.82, -here.y - 13 * Math.cos(heading));
-    const trackFov = camera.aspect < 0.8 ? 77 : 60;
+    // Use the field of view to fit the roadside plaza while the cockpit faces the track.
+    const approachToChess = THREE.MathUtils.smootherstep(position, chessStop - 36, chessStop - 7)
+      * (1 - THREE.MathUtils.smootherstep(position, chessStop + 7, chessBay));
+    const baseFov = camera.aspect < 0.8 ? 77 : 60;
+    const chessFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(0.5) / camera.aspect));
+    const trackFov = THREE.MathUtils.lerp(baseFov, Math.max(baseFov, chessFov), approachToChess);
     let fov = trackFov;
     let turn = 0;
 
-    if (destinationProgress > 0) {
+    if (destinationProgress > 0 && destination === "chess") {
+      turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
+      const approach = THREE.MathUtils.smootherstep(destinationProgress, 0.23, 1);
+      const portrait = 1 - THREE.MathUtils.smoothstep(camera.aspect, 0.54, 1.05);
+      chess.plaza.localToWorld(chessPosition.set(-3.55 - 0.55 * portrait, 6.1 + 0.25 * portrait, 0));
+      camera.position.lerp(chessPosition, approach);
+      lookAt.lerp(chess.focus, turn);
+      const plazaFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.51 / camera.aspect)));
+      fov = THREE.MathUtils.lerp(trackFov, plazaFov, approach);
+    } else if (destinationProgress > 0) {
       const { bay } = circuitStops[destination];
       const atField = destination === "vex";
       turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
@@ -1579,11 +1561,17 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
       fov = THREE.MathUtils.lerp(trackFov, interiorFov, approach);
     }
 
-    if (replayActive) {
+    if (replayActive || replayExit > 0) {
       const bay = circuitStops.vex.bay;
-      camera.position.set(GARAGE_FRONT - 0.95, 9.3, -bay - 5.3);
-      lookAt.set(GARAGE_FRONT + 5.08, 0.34, -bay - 0.65);
-      fov = Math.max(48, THREE.MathUtils.radToDeg(2 * Math.atan(0.45 / camera.aspect)));
+      const blend = replayActive ? 1 : THREE.MathUtils.smoothstep(replayExit, 0, 1);
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, GARAGE_FRONT - 0.95, blend);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 9.3, blend);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, -bay - 5.3, blend);
+      lookAt.x = THREE.MathUtils.lerp(lookAt.x, GARAGE_FRONT + 5.08, blend);
+      lookAt.y = THREE.MathUtils.lerp(lookAt.y, 0.34, blend);
+      lookAt.z = THREE.MathUtils.lerp(lookAt.z, -bay - 0.65, blend);
+      const replayFov = Math.max(48, THREE.MathUtils.radToDeg(2 * Math.atan(0.45 / camera.aspect)));
+      fov = THREE.MathUtils.lerp(fov, replayFov, blend);
     }
 
     const doorProgress = destination === "cmr" ? THREE.MathUtils.smootherstep(destinationProgress, 0.22, 0.84) : 0;
@@ -1595,9 +1583,12 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     camera.fov = fov;
     camera.updateProjectionMatrix();
     const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
-    if (garageSettled || panelsProjected) {
+    const chessSettled = destinationProgress === 1 && insideDestination && destination === "chess";
+    if (garageSettled || chessSettled) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
+    }
+    if (garageSettled || panelsProjected) {
       for (const [id, title] of garage.titles) {
         const projection = garageSettled ? projectPanel(garage.screens[id], camera, viewport) : null;
         onPanelProjection(id, projection);
@@ -1606,22 +1597,44 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
       }
     }
     panelsProjected = garageSettled;
+    if (chessSettled || chessBoardProjected) {
+      onPanelProjection("chess-board", chessSettled ? projectPanel(chess.board, camera, viewport) : null);
+    }
+    chessBoardProjected = chessSettled;
     renderer.render(scene, camera);
   }
 
   function animate(now: number) {
     const elapsed = previous ? Math.min(now - previous, 40) : 16;
     previous = now;
-    position += (target - position) * (1 - Math.exp(-elapsed / 105));
+    let arrive: (() => void) | undefined;
+    if (travel && destinationProgress === 0 && replayExit === 0) {
+      const journey = travel;
+      journey.elapsed = Math.min(journey.elapsed + elapsed, journey.duration);
+      const progress = THREE.MathUtils.smootherstep(journey.elapsed, 0, journey.duration);
+      position = target = THREE.MathUtils.lerp(journey.start, journey.end, progress);
+      journey.onPosition(position);
+      if (journey.elapsed === journey.duration) {
+        travel = null;
+        arrive = journey.onArrival;
+      }
+    } else if (!travel) {
+      position += (target - position) * (1 - Math.exp(-elapsed / 105));
+    }
     const trackDone = Math.abs(target - position) < 0.015;
     if (trackDone) position = target;
 
-    const entranceStep = insideDestination ? elapsed / 1100 : -elapsed / 820;
+    const entranceStep = insideDestination ? elapsed / entranceDuration : -elapsed / (travel ? 500 : 820);
     destinationProgress = THREE.MathUtils.clamp(destinationProgress + entranceStep, 0, 1);
-    const destinationDone = destinationProgress === Number(insideDestination);
+    if (replayExit > 0) {
+      replayExit = Math.max(0, replayExit - elapsed / 350);
+      if (replayExit === 0) competition.setRun(null);
+    }
 
     render();
-    frame = trackDone && destinationDone ? 0 : requestAnimationFrame(animate);
+    arrive?.();
+    const destinationDone = destinationProgress === Number(insideDestination) && replayExit === 0;
+    frame = trackDone && destinationDone && !travel ? 0 : requestAnimationFrame(animate);
   }
 
   function pause() {
@@ -1633,7 +1646,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   function setPosition(distance: number, instant = false) {
     target = distance;
     if (instant) {
-      if (destinationProgress === Number(insideDestination)) pause();
+      if (destinationProgress === Number(insideDestination) && replayExit === 0 && !travel) pause();
       position = target;
       render();
     } else if (Math.abs(target - position) >= 0.015) {
@@ -1647,17 +1660,22 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     frame = requestAnimationFrame(animate);
   }
 
-  function setDestination(id: CircuitStopId | null, instant = false) {
+  function setDestination(id: CircuitStopId | null, instant = false, fromTravel = false) {
     insideDestination = id !== null;
+    entranceDuration = fromTravel ? 680 : 1100;
     if (id !== "vex" && replayActive) {
       replayActive = false;
-      competition.setRun(null);
+      if (replayExit === 0) competition.setRun(null);
     }
     if (id && id !== destination) {
       destination = id;
       destinationProgress = 0;
     }
     if (instant) {
+      if (replayExit > 0) {
+        replayExit = 0;
+        competition.setRun(null);
+      }
       destinationProgress = Number(insideDestination);
       render();
     } else if (destinationProgress !== Number(insideDestination)) {
@@ -1687,7 +1705,28 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   return {
     setPosition,
     setDestination,
+    travelTo(id: CircuitStopId, onPosition: (distance: number) => void, onArrival: () => void) {
+      const end = circuitStops[id].stop;
+      travel = {
+        start: position,
+        end,
+        elapsed: 0,
+        duration: THREE.MathUtils.clamp(480 + Math.abs(end - position) * 5.2, 540, 1150),
+        onPosition,
+        onArrival,
+      };
+      target = position;
+      if (replayActive) replayExit = 1;
+      setDestination(null);
+      // Freeze any remaining manual-scroll easing during the exit and sync to the rendered position.
+      onPosition(position);
+      requestFrame();
+    },
+    cancelTravel() {
+      travel = null;
+    },
     setVexReplayTime(time: number | null) {
+      if (replayExit > 0) return;
       replayActive = time !== null && insideDestination && destination === "vex";
       competition.setRun(replayActive ? time : null);
       render();
@@ -1695,6 +1734,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     hitDestination(clientX: number, clientY: number): CircuitStopId | null {
       if (hits(clientX, clientY, garage.hotspots)) return "cmr";
       if (hits(clientX, clientY, competition.hotspots)) return "vex";
+      if (hits(clientX, clientY, chess.hotspots)) return "chess";
       return null;
     },
     destroy() {

@@ -10,6 +10,7 @@ export const RACING_LINE_OFFSET = -0.705;
 export const circuitStops = {
   cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24 },
   vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80 },
+  chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139 },
 };
 
 export type CircuitStopId = keyof typeof circuitStops;
@@ -22,7 +23,7 @@ export const projectStations = [
   { id: "technical-leadership", sign: ["Technical", "Leadership"] },
 ] as const;
 
-export type CircuitExhibitId = (typeof projectStations)[number]["id"];
+export type CircuitExhibitId = (typeof projectStations)[number]["id"] | "chess-board";
 
 export const leadershipColumns = [
   { id: "plan", label: "Plan", card: ["Owners", "and scope"], accent: "#edc889" },
@@ -32,7 +33,7 @@ export const leadershipColumns = [
 
 export function isNearStop(distance: number, id: CircuitStopId) {
   const { stop, bay } = circuitStops[id];
-  return distance >= stop - 10 && distance <= bay + 9;
+  return distance >= stop - 10 && distance <= bay + 9 && distance < TRACK_LENGTH - 0.5;
 }
 
 export function trackHeading(distance: number) {
