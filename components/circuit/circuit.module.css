@@ -47,7 +47,7 @@
   --blue: #72baff;
   --light: #f7f8f6;
   --muted: #bcc9d3;
-  height: calc(var(--stage-height) + clamp(78rem, 185vh, 118rem));
+  height: calc(var(--stage-height) + var(--track-length) * clamp(0.45rem, 1.07vh, 0.68rem));
   background: #151e28;
   color: var(--light);
   overflow-anchor: none;
@@ -72,7 +72,15 @@
 
 .scenery {
   z-index: -2;
-  background: linear-gradient(#688aa9, #9cbbc9 38%, #d8ceae 64%, #8c9588 65%);
+  background: linear-gradient(#081523, #12313e 45%, #254451 65%, #283440 66%);
+}
+
+.stage[data-sky="day"] .scenery {
+  background: linear-gradient(#507eaa, #8eb5d0 45%, #c6d9de 65%, #58666e 66%);
+}
+
+.stage[data-sky="twilight"] .scenery {
+  background: linear-gradient(#192c50, #655e7a 45%, #b68376 65%, #36424c 66%);
 }
 
 .fallbackRoad {
@@ -117,12 +125,16 @@
 .run[data-open-stop] .vignette::before { opacity: 0; }
 .run[data-open-stop] .vignette::after { opacity: 1; }
 
-.intro {
+.intro,
+.approachTitle {
   position: absolute;
   top: clamp(1.7rem, 7.5vh, 5rem);
   left: var(--side);
   max-width: min(48rem, calc(100% - 2 * var(--side) - 7rem));
   pointer-events: none;
+}
+
+.intro {
   transition: opacity 180ms ease;
 }
 
@@ -130,7 +142,6 @@
   opacity: 0;
 }
 
-.eyebrow,
 .locationLabel {
   color: var(--amber);
   font-family: var(--font-geist-mono), monospace;
@@ -141,14 +152,47 @@
   text-transform: uppercase;
 }
 
+.intro h1,
+.approachTitle h2 {
+  font-family: var(--font-circuit-heading), var(--font-geist-sans), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
 .intro h1 {
-  margin: 0.48rem 0 0.95rem;
+  margin: 0 0 0.95rem;
   color: #fff;
   font-size: clamp(3.25rem, 8vw, 7.5rem);
-  font-weight: 730;
-  letter-spacing: -0.074em;
   line-height: 0.97;
   text-wrap: balance;
+}
+
+.approachTitle {
+  opacity: 0;
+  visibility: hidden;
+  text-shadow: 0 1px 12px #0d1725b3;
+  transition: opacity 200ms ease, visibility 200ms;
+}
+
+.approachTitle[data-visible="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.approachTitle h2 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(2rem, 4vw, 3.75rem);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.approachTitle p {
+  max-width: 33rem;
+  margin: 0.55rem 0 0;
+  color: #f2f6fa;
+  font-size: clamp(0.98rem, 1.5vw, 1.12rem);
+  line-height: 1.45;
 }
 
 .summary {
@@ -340,8 +384,18 @@
 }
 
 .exhibitAction {
-  margin-bottom: 0.7rem;
-  pointer-events: auto;
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  min-height: 0;
+  padding: 0 0.55rem;
+  transform-origin: 0 0;
+  box-shadow: 0 4px 16px #11182185;
+}
+
+.exhibitAction[hidden],
+.run[data-vex-replay] .exhibitAction {
+  display: none;
 }
 
 .run:is([data-open-stop="vex"], [data-open-stop="chess"]) .actions .action {
@@ -708,8 +762,19 @@
     --header-height: 3.5rem;
   }
 
-  .intro {
+  .intro,
+  .approachTitle {
     max-width: calc(100% - 2 * var(--side));
+  }
+
+  .approachTitle h2 {
+    font-size: clamp(1.5rem, 5.8vw, 2.85rem);
+  }
+
+  .approachTitle p {
+    max-width: 26rem;
+    margin-top: 0.42rem;
+    font-size: clamp(0.875rem, 2.6vw, 1rem);
   }
 
   .intro h1 {
@@ -758,7 +823,8 @@
     font-size: 0.78rem;
   }
 
-  .intro {
+  .intro,
+  .approachTitle {
     top: 1.8rem;
   }
 
@@ -769,6 +835,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .approachTitle,
   .vignette::before,
   .vignette::after {
     transition: none;

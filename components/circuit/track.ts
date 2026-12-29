@@ -1,9 +1,48 @@
-const STRAIGHT_LENGTH = 108;
-const TURN_RADIUS = 37;
-const TURN_ANGLE = 1.12;
-const TURN_LENGTH = TURN_RADIUS * TURN_ANGLE;
+const TURN_ONE_ANGLE = 1.12;
+const TURN_TWO_ANGLE = 0.26 - TURN_ONE_ANGLE;
 
-export const TRACK_LENGTH = STRAIGHT_LENGTH + TURN_LENGTH + 24;
+const route = [
+  { label: "Pit straight", length: 108, turn: 0 },
+  { label: "Turn 1", length: 37 * TURN_ONE_ANGLE, turn: TURN_ONE_ANGLE },
+  { label: "Turn 1 exit", length: 40, turn: 0 },
+  { label: "Turn 2", length: 39 * Math.abs(TURN_TWO_ANGLE), turn: TURN_TWO_ANGLE },
+  { label: "Back straight", length: 106, turn: 0 },
+];
+
+type TrackSegment = {
+  label: string;
+  start: number;
+  end: number;
+  x: number;
+  y: number;
+  heading: number;
+  curvature: number;
+};
+
+function sampleSegment(segment: TrackSegment, length: number) {
+  const { x, y, heading, curvature } = segment;
+  const angle = heading + length * curvature;
+  return {
+    x: x + (curvature ? (Math.cos(heading) - Math.cos(angle)) / curvature : length * Math.sin(heading)),
+    y: y + (curvature ? (Math.sin(angle) - Math.sin(heading)) / curvature : length * Math.cos(heading)),
+    heading: angle,
+  };
+}
+
+const segments: TrackSegment[] = [];
+let distance = 0;
+let cursor = { x: 0, y: 0, heading: 0 };
+for (const { label, length, turn } of route) {
+  const segment = { label, start: distance, end: distance + length, ...cursor, curvature: turn / length };
+  segments.push(segment);
+  distance = segment.end;
+  cursor = sampleSegment(segment, length);
+}
+
+const lastSegment = segments[segments.length - 1];
+export const TRACK_LENGTH = lastSegment.end;
+export const TURN_TWO_START = segments[segments.length - 2].start;
+export const BACK_STRAIGHT_START = lastSegment.start;
 export const TRACK_HALF_WIDTH = 5.6;
 export const RACING_LINE_OFFSET = -0.705;
 
@@ -36,16 +75,20 @@ export function isNearStop(distance: number, id: CircuitStopId) {
   return distance >= stop - 10 && distance <= bay + 9 && distance < TRACK_LENGTH - 0.5;
 }
 
-export function trackHeading(distance: number) {
-  return Math.max(0, Math.min(distance - STRAIGHT_LENGTH, TURN_LENGTH)) / TURN_RADIUS;
+function segmentAt(distance: number) {
+  return segments.find(({ end }) => distance < end) ?? lastSegment;
+}
+
+export function trackSectionLabel(distance: number) {
+  return segmentAt(distance).label;
 }
 
 export function trackPoint(distance: number, offset = 0) {
-  const angle = trackHeading(distance);
-  const exit = Math.max(0, distance - STRAIGHT_LENGTH - TURN_LENGTH);
-
+  const segment = segmentAt(distance);
+  const { x, y, heading } = sampleSegment(segment, distance - segment.start);
   return {
-    x: TURN_RADIUS * (1 - Math.cos(angle)) + exit * Math.sin(angle) + offset * Math.cos(angle),
-    y: Math.min(distance, STRAIGHT_LENGTH) + TURN_RADIUS * Math.sin(angle) + exit * Math.cos(angle) - offset * Math.sin(angle),
+    x: x + offset * Math.cos(heading),
+    y: y - offset * Math.sin(heading),
+    heading,
   };
 }

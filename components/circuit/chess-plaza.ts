@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { box, paint, signPanel } from "./scene-primitives";
-import { circuitStops, trackHeading, trackPoint } from "./track";
+import { circuitStops, trackPoint } from "./track";
 
 const squareSize = 0.215;
 const boardWidth = 8 * squareSize;
@@ -227,7 +227,7 @@ export function buildChessPlaza(scene: THREE.Scene, anisotropy: number) {
   const plaza = new THREE.Group();
   plaza.name = "chess-plaza";
   plaza.position.set(origin.x, 0.09, -origin.y);
-  plaza.rotation.y = Math.PI - trackHeading(bay) - 0.22;
+  plaza.rotation.y = Math.PI - origin.heading - 0.22;
   scene.add(plaza);
 
   const concrete = paint(0xa9a491);

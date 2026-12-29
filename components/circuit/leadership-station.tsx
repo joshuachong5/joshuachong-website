@@ -8,7 +8,7 @@ type LeadershipStage = (typeof leadershipColumns)[number]["id"];
 const workflow = {
   plan: {
     title: "Set priorities and timelines",
-    description: "I organize and lead our weekly meetings, where we set priorities and timelines. I assign people to groups and projects, then use GitHub issues to track task owners, deadlines, and next steps.",
+    description: "As the captain of the Path Planning subteam, I organize and lead our weekly meetings, where we set priorities and timelines. I assign people to groups and projects, then use GitHub issues to track task owners, deadlines, and next steps.",
   },
   progress: {
     title: "Check in and clear blockers",

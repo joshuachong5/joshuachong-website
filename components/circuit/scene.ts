@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import { buildChessPlaza } from "./chess-plaza";
+import { buildManhattanSkyline } from "./manhattan-skyline";
 import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
 import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
 import { buildVexRobot } from "./vex-robot";
 import { blueCornerRings, blueGoalRings, blueStackBases, goalDropDuration, goalFlipDuration, intakeDepth, skillsGoals, skillsRedRings, vexGoalPose, vexGoalRuns, vexHang, vexHangPitch, vexIntakeTime, vexPose, vexRingRadius, vexRingTransfers, vexRobotScale } from "./vex-run";
 import silverstone from "@/data/silverstone-lines.json";
 import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
-import { circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { BACK_STRAIGHT_START, circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, TURN_TWO_START, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
 
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
@@ -45,7 +46,7 @@ function buildRoad(scene: THREE.Scene) {
   const guide = new THREE.MeshBasicMaterial({ color: 0x2589ed });
   const guideEdge = new THREE.MeshBasicMaterial({ color: 0x205a9d });
 
-  box(scene, paint(0x707769), [700, 0.2, 700], [0, -0.13, -90]);
+  box(scene, paint(0x414a51), [2500, 0.2, 1270], [0, -0.13, -40]);
   ribbon(scene, apron, -20, end, -7.4, 9.7, 0);
   ribbon(scene, asphalt, -20, end, -TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.014);
   ribbon(scene, white, -20, end, -5.22, -5.11, 0.024);
@@ -56,19 +57,25 @@ function buildRoad(scene: THREE.Scene) {
     box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -circuitStops[id].bay]);
   }
 
-  for (let distance = 3; distance < 104; distance += 5) {
-    ribbon(scene, white, distance, distance + 2.4, 6.44, 6.53, 0.038);
+  for (const [from, to, left, right] of [
+    [96, TURN_TWO_START - 8, 5.24, 5.88],
+    [TURN_TWO_START - 4, BACK_STRAIGHT_START + 6, -5.88, -5.24],
+  ]) {
+    for (let distance = from, strip = 0; distance < to; distance += 2.3, strip += 1) {
+      ribbon(scene, strip % 2 === 0 ? red : white, distance, Math.min(to, distance + 2.3), left, right, 0.04);
+    }
   }
 
-  for (let distance = 96; distance < end; distance += 2.3) {
-    const material = Math.round((distance - 96) / 2.3) % 2 === 0 ? red : white;
-    ribbon(scene, material, distance, distance + 2.3, 5.24, 5.88, 0.04);
+  for (const [from, to] of [[3, 104], [BACK_STRAIGHT_START + 9, TRACK_LENGTH - 4]]) {
+    for (let distance = from; distance < to; distance += 5) {
+      ribbon(scene, white, distance, distance + 2.4, 6.44, 6.53, 0.038);
+    }
   }
 
-  for (let row = 0; row < 2; row += 1) {
-    for (let column = 0; column < 12; column += 1) {
-      if ((row + column) % 2 === 0) {
-        ribbon(scene, white, 9 + row * 0.44, 9 + (row + 1) * 0.44, -5.1 + column * 0.85, -4.25 + column * 0.85, 0.034);
+  for (const line of [9, TRACK_LENGTH - 4]) {
+    for (let row = 0; row < 2; row += 1) {
+      for (let column = row; column < 12; column += 2) {
+        ribbon(scene, white, line + row * 0.44, line + (row + 1) * 0.44, -5.1 + column * 0.85, -4.25 + column * 0.85, 0.034);
       }
     }
   }
@@ -1378,21 +1385,14 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   }
 
   setRun(null);
-  return { hotspots: [sign], setRun };
-}
-
-function buildBackdrop(scene: THREE.Scene) {
-  const ridge = paint(0x788984);
-  ridge.flatShading = true;
-  for (const [x, z, width, height, depth] of [
-    [-170, -173, 74, 31, 48], [-106, -199, 79, 24, 55], [-35, -237, 75, 32, 56],
-    [40, -248, 81, 27, 57], [121, -258, 73, 34, 57], [208, -272, 84, 38, 62], [261, -229, 63, 30, 48],
-  ]) {
-    const hill = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), ridge);
-    hill.position.set(x, 0, z);
-    hill.scale.set(width, height, depth);
-    scene.add(hill);
-  }
+  const exhibitBottom = fieldY + 2.82;
+  const exhibitPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.52), new THREE.MeshBasicMaterial());
+  exhibitPlane.position.set(center, exhibitBottom + 0.26, 0);
+  // The audience wall stake sits on the -X wall of the field.
+  exhibitPlane.rotation.y = -Math.PI / 2;
+  exhibitPlane.visible = false;
+  pavilion.add(exhibitPlane);
+  return { hotspots: [sign], setRun, exhibitPlane, exhibitBottom };
 }
 
 function buildCockpit(camera: THREE.PerspectiveCamera) {
@@ -1469,20 +1469,24 @@ function projectPanel(panel: THREE.Mesh<THREE.PlaneGeometry>, camera: THREE.Came
   return { width: cssWidth, height: cssHeight, transform: `matrix3d(${matrix.join(",")})` };
 }
 
-export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection: (id: CircuitExhibitId, projection: PanelProjection | null) => void) {
+export function createCircuitScene(
+  canvas: HTMLCanvasElement,
+  onPanelProjection: (id: CircuitExhibitId, projection: PanelProjection | null) => void,
+  onVexExhibitProjection: (projection: PanelProjection | null) => void,
+) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xa5b3b5, 61, 280);
+  scene.fog = new THREE.Fog(0x284552, 76, 320);
   scene.add(new THREE.HemisphereLight(0xdce9ff, 0x8c7a62, 2.15));
   const sun = new THREE.DirectionalLight(0xffe0b1, 2.45);
   sun.position.set(-45, 27, 32);
   scene.add(sun);
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.07, 420);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.07, 1100);
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const lookAt = new THREE.Vector3();
@@ -1493,7 +1497,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
   const chess = buildChessPlaza(scene, signAnisotropy);
-  buildBackdrop(scene);
+  const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
 
   let position = 0;
@@ -1506,6 +1510,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   let insideDestination = false;
   let panelsProjected = false;
   let chessBoardProjected = false;
+  let vexExhibitProjected = false;
   let replayActive = false;
   let replayExit = 0;
   let travel: {
@@ -1521,7 +1526,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
 
   function render() {
     const here = trackPoint(position, RACING_LINE_OFFSET);
-    const heading = trackHeading(position);
+    const { heading } = here;
     camera.position.set(here.x, 1.74, -here.y);
     lookAt.set(here.x + 13 * Math.sin(heading), 0.82, -here.y - 13 * Math.cos(heading));
     // Use the field of view to fit the roadside plaza while the cockpit faces the track.
@@ -1584,7 +1589,8 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     camera.updateProjectionMatrix();
     const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
     const chessSettled = destinationProgress === 1 && insideDestination && destination === "chess";
-    if (garageSettled || chessSettled) {
+    const vexSettled = destinationProgress === 1 && insideDestination && destination === "vex" && !replayActive && replayExit === 0;
+    if (garageSettled || chessSettled || vexSettled) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
     }
@@ -1601,6 +1607,28 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
       onPanelProjection("chess-board", chessSettled ? projectPanel(chess.board, camera, viewport) : null);
     }
     chessBoardProjected = chessSettled;
+    if (vexSettled) {
+      const { exhibitPlane, exhibitBottom } = competition;
+      const halfHeight = exhibitPlane.geometry.parameters.height / 2;
+      exhibitPlane.scale.setScalar(1);
+      exhibitPlane.position.y = exhibitBottom + halfHeight;
+      exhibitPlane.updateMatrixWorld();
+      let projection = projectPanel(exhibitPlane, camera, viewport);
+      if (projection) {
+        // Keep the button legible on narrow displays without moving its lower edge off the ladder.
+        const scale = Math.max(1, 124 / projection.width, 44 / projection.height);
+        if (scale > 1) {
+          exhibitPlane.scale.setScalar(scale);
+          exhibitPlane.position.y = exhibitBottom + halfHeight * scale;
+          exhibitPlane.updateMatrixWorld();
+          projection = projectPanel(exhibitPlane, camera, viewport);
+        }
+      }
+      onVexExhibitProjection(projection);
+    } else if (vexExhibitProjected) {
+      onVexExhibitProjection(null);
+    }
+    vexExhibitProjected = vexSettled;
     renderer.render(scene, camera);
   }
 
@@ -1705,6 +1733,10 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   return {
     setPosition,
     setDestination,
+    setSunElevation(elevation: number) {
+      updateSky(elevation);
+      render();
+    },
     travelTo(id: CircuitStopId, onPosition: (distance: number) => void, onArrival: () => void) {
       const end = circuitStops[id].stop;
       travel = {
@@ -1742,6 +1774,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
       observer.disconnect();
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;
+        if (object instanceof THREE.InstancedMesh) object.dispose();
         object.geometry.dispose();
         const { material } = object;
         if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();

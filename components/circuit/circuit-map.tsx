@@ -4,13 +4,21 @@ import styles from "./circuit.module.css";
 
 const MAP_WIDTH = 55;
 const MAP_HEIGHT = 84;
-const MAP_SCALE = 0.45;
+const MAP_PADDING = 6;
+const routeSamples = Array.from({ length: Math.ceil(TRACK_LENGTH) + 1 }, (_, index) => trackPoint(Math.min(index, TRACK_LENGTH)));
+const minX = Math.min(...routeSamples.map(({ x }) => x));
+const maxX = Math.max(...routeSamples.map(({ x }) => x));
+const minY = Math.min(...routeSamples.map(({ y }) => y));
+const maxY = Math.max(...routeSamples.map(({ y }) => y));
+const scale = Math.min((MAP_WIDTH - 2 * MAP_PADDING) / (maxX - minX), (MAP_HEIGHT - 2 * MAP_PADDING) / (maxY - minY));
+const centerX = (minX + maxX) / 2;
+const centerY = (minY + maxY) / 2;
 
 function mapPoint(distance: number) {
   const point = trackPoint(distance);
   return {
-    x: 16 + point.x * MAP_SCALE,
-    y: 78 - point.y * MAP_SCALE,
+    x: MAP_WIDTH / 2 + (point.x - centerX) * scale,
+    y: MAP_HEIGHT / 2 - (point.y - centerY) * scale,
   };
 }
 
