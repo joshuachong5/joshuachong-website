@@ -6,6 +6,7 @@ import { CircuitMap } from "./circuit-map";
 import { ChessExhibit } from "./chess-exhibit";
 import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
+import { MathExhibit } from "./math-exhibit";
 import { nycSolarElevation } from "./nyc-daylight";
 import { SlamStation } from "./slam-station";
 import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackSectionLabel, type CircuitExhibitId, type CircuitStopId } from "./track";
@@ -29,6 +30,10 @@ const approachTitles = {
   chess: {
     title: circuitStops.chess.label,
     description: "I played competitively from ages 5 to 13. Chess taught me to think several moves ahead, and I later wrote my own C++ engine.",
+  },
+  math: {
+    title: circuitStops.math.label,
+    description: "I qualified for AIME three times and competed with the NYC Math Team.",
   },
 };
 
@@ -56,6 +61,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const leadershipDialog = useRef<HTMLDialogElement>(null);
   const robotDialog = useRef<HTMLDialogElement>(null);
   const chessDialog = useRef<HTMLDialogElement>(null);
+  const mathDialog = useRef<HTMLDialogElement>(null);
   const vexExhibitAction = useRef<HTMLButtonElement>(null);
   const stationPanels = useRef<Partial<Record<CircuitExhibitId, HTMLElement | null>>>({});
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
@@ -258,6 +264,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
     const instant = window.matchMedia(reducedMotionQuery).matches;
     if (view === "unavailable") {
       jump(circuitStops[id].stop);
+      if (id === "math") mathDialog.current?.showModal();
     } else if (!destinationView.current && !pendingDestination.current && isNearStop(position.current, id)) {
       lookIntoStop(id);
     } else if (instant || !scene.current) {
@@ -301,6 +308,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       cmr: "Open garage",
       vex: "Visit field",
       chess: "Visit chess plaza",
+      math: "Visit math pavilion",
     }[currentStop];
     onAction = () => visitStop(currentStop);
   } else if (ending) {
@@ -420,6 +428,17 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <span aria-hidden="true">Read my chess story ↗</span>
         </button>
 
+        <button
+          ref={(element) => { stationPanels.current["math-board"] = element; }}
+          type="button"
+          className={`${styles.stationPanel} ${styles.mathBoard}`}
+          hidden
+          aria-label="Open the math exhibit from the chalkboard"
+          aria-haspopup="dialog"
+          aria-controls="math-exhibit"
+          onClick={() => mathDialog.current?.showModal()}
+        />
+
         {openStop === "cmr" && (
           <ul className="sr-only" aria-label="Garage project stations">
             {projectStations.map((station) => <li key={station.id}>{station.sign.join(" ")}</li>)}
@@ -461,6 +480,17 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <div className={styles.actions}>
             {view === "unavailable" && <p className={styles.viewStatus} role="status">3D view unavailable. Explore with the map.</p>}
             {pendingStop && <p className={styles.viewStatus} role="status">Driving to {circuitStops[pendingStop].shortName}</p>}
+            {(openStop === "math" || (currentStop === "math" && view === "unavailable")) && (
+              <button
+                type="button"
+                className={styles.action}
+                aria-haspopup="dialog"
+                aria-controls="math-exhibit"
+                onClick={() => mathDialog.current?.showModal()}
+              >
+                Open math exhibit <span aria-hidden="true">↗</span>
+              </button>
+            )}
             {actionLabel && !pendingStop && (
               <button ref={trackAction} type="button" className={styles.action} onClick={onAction}>
                 {actionLabel} <span aria-hidden="true">{actionIcon}</span>
@@ -475,6 +505,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       <LeadershipStation dialogRef={leadershipDialog} />
       <VexExhibit dialogRef={robotDialog} open={robotExhibitOpen} onClose={() => setRobotExhibitOpen(false)} onReplay={startVexReplay} />
       <ChessExhibit dialogRef={chessDialog} active={chessExhibitOpen} onClose={() => setChessExhibitOpen(false)} />
+      <MathExhibit dialogRef={mathDialog} />
     </main>
   );
 }

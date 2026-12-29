@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { buildChessPlaza } from "./chess-plaza";
 import { buildManhattanSkyline } from "./manhattan-skyline";
+import { buildMathPavilion } from "./math-pavilion";
 import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
 import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
 import { buildVexRobot } from "./vex-robot";
@@ -1497,6 +1498,7 @@ export function createCircuitScene(
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
   const chess = buildChessPlaza(scene, signAnisotropy);
+  const math = buildMathPavilion(scene, signAnisotropy);
   const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
 
@@ -1510,6 +1512,7 @@ export function createCircuitScene(
   let insideDestination = false;
   let panelsProjected = false;
   let chessBoardProjected = false;
+  let mathBoardProjected = false;
   let vexExhibitProjected = false;
   let replayActive = false;
   let replayExit = 0;
@@ -1547,6 +1550,13 @@ export function createCircuitScene(
       lookAt.lerp(chess.focus, turn);
       const plazaFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.51 / camera.aspect)));
       fov = THREE.MathUtils.lerp(trackFov, plazaFov, approach);
+    } else if (destinationProgress > 0 && destination === "math") {
+      turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
+      const approach = THREE.MathUtils.smootherstep(destinationProgress, 0.23, 1);
+      camera.position.lerp(math.camera, approach);
+      lookAt.lerp(math.focus, turn);
+      const pavilionFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.49 / camera.aspect)));
+      fov = THREE.MathUtils.lerp(trackFov, pavilionFov, approach);
     } else if (destinationProgress > 0) {
       const { bay } = circuitStops[destination];
       const atField = destination === "vex";
@@ -1589,8 +1599,9 @@ export function createCircuitScene(
     camera.updateProjectionMatrix();
     const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
     const chessSettled = destinationProgress === 1 && insideDestination && destination === "chess";
+    const mathSettled = destinationProgress === 1 && insideDestination && destination === "math";
     const vexSettled = destinationProgress === 1 && insideDestination && destination === "vex" && !replayActive && replayExit === 0;
-    if (garageSettled || chessSettled || vexSettled) {
+    if (garageSettled || chessSettled || mathSettled || vexSettled) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
     }
@@ -1607,6 +1618,10 @@ export function createCircuitScene(
       onPanelProjection("chess-board", chessSettled ? projectPanel(chess.board, camera, viewport) : null);
     }
     chessBoardProjected = chessSettled;
+    if (mathSettled || mathBoardProjected) {
+      onPanelProjection("math-board", mathSettled ? projectPanel(math.board, camera, viewport) : null);
+    }
+    mathBoardProjected = mathSettled;
     if (vexSettled) {
       const { exhibitPlane, exhibitBottom } = competition;
       const halfHeight = exhibitPlane.geometry.parameters.height / 2;
@@ -1767,6 +1782,7 @@ export function createCircuitScene(
       if (hits(clientX, clientY, garage.hotspots)) return "cmr";
       if (hits(clientX, clientY, competition.hotspots)) return "vex";
       if (hits(clientX, clientY, chess.hotspots)) return "chess";
+      if (hits(clientX, clientY, math.hotspots)) return "math";
       return null;
     },
     destroy() {
@@ -1777,7 +1793,7 @@ export function createCircuitScene(
         if (object instanceof THREE.InstancedMesh) object.dispose();
         object.geometry.dispose();
         const { material } = object;
-        if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
+        if (material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
         material.dispose();
       });
       renderer.dispose();
