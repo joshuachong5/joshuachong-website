@@ -7,7 +7,7 @@ import { buildVexRobot } from "./vex-robot";
 import { blueCornerRings, blueGoalRings, blueStackBases, goalDropDuration, goalFlipDuration, intakeDepth, skillsGoals, skillsRedRings, vexGoalPose, vexGoalRuns, vexHang, vexHangPitch, vexIntakeTime, vexPose, vexRingRadius, vexRingTransfers, vexRobotScale } from "./vex-run";
 import silverstone from "@/data/silverstone-lines.json";
 import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
-import { BACK_STRAIGHT_START, circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { BACK_STRAIGHT_START, circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, TURN_TWO_START, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
 
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
@@ -57,9 +57,13 @@ function buildRoad(scene: THREE.Scene) {
     box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -circuitStops[id].bay]);
   }
 
-  for (let distance = 96; distance < BACK_STRAIGHT_START + 6; distance += 2.3) {
-    const material = Math.round((distance - 96) / 2.3) % 2 === 0 ? red : white;
-    ribbon(scene, material, distance, distance + 2.3, 5.24, 5.88, 0.04);
+  for (const [from, to, left, right] of [
+    [96, TURN_TWO_START - 8, 5.24, 5.88],
+    [TURN_TWO_START - 4, BACK_STRAIGHT_START + 6, -5.88, -5.24],
+  ]) {
+    for (let distance = from, strip = 0; distance < to; distance += 2.3, strip += 1) {
+      ribbon(scene, strip % 2 === 0 ? red : white, distance, Math.min(to, distance + 2.3), left, right, 0.04);
+    }
   }
 
   for (const [from, to] of [[3, 104], [BACK_STRAIGHT_START + 9, TRACK_LENGTH - 4]]) {

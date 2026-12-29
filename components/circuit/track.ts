@@ -1,11 +1,11 @@
 const TURN_ONE_ANGLE = 1.12;
-const TURN_TWO_ANGLE = 3.03 - TURN_ONE_ANGLE;
+const TURN_TWO_ANGLE = 0.26 - TURN_ONE_ANGLE;
 
 const route = [
   { label: "Pit straight", length: 108, turn: 0 },
   { label: "Turn 1", length: 37 * TURN_ONE_ANGLE, turn: TURN_ONE_ANGLE },
   { label: "Turn 1 exit", length: 40, turn: 0 },
-  { label: "Turn 2", length: 30 * TURN_TWO_ANGLE, turn: TURN_TWO_ANGLE },
+  { label: "Turn 2", length: 39 * Math.abs(TURN_TWO_ANGLE), turn: TURN_TWO_ANGLE },
   { label: "Back straight", length: 106, turn: 0 },
 ];
 
@@ -41,6 +41,7 @@ for (const { label, length, turn } of route) {
 
 const lastSegment = segments[segments.length - 1];
 export const TRACK_LENGTH = lastSegment.end;
+export const TURN_TWO_START = segments[segments.length - 2].start;
 export const BACK_STRAIGHT_START = lastSegment.start;
 export const TRACK_HALF_WIDTH = 5.6;
 export const RACING_LINE_OFFSET = -0.705;

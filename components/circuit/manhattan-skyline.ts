@@ -17,6 +17,8 @@ const steel = 0x879fa1;
 const blueGlass = 0x254a55;
 const greenGlass = 0x214147;
 const stoneWindow = 0x152930;
+const circuitQuay = -167;
+const manhattanQuay = -224;
 
 function buildSky(scene: THREE.Scene, daylight: { value: number }, night: { value: number }) {
   const canvas = document.createElement("canvas");
@@ -103,7 +105,7 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
   buildSky(scene, daylight, night);
   const skyline = new THREE.Group();
   skyline.name = "manhattan-skyline";
-  skyline.position.set(58, 0, -78);
+  skyline.position.set(10, 0, -150);
   skyline.scale.set(1, 1.18, 1.06);
   scene.add(skyline);
 
@@ -121,7 +123,7 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.10, 0.12) + diffuseColor.rgb * 0.62, circuitDaylight);
     `).replace(
       "#include <fog_fragment>",
-      THREE.ShaderChunk.fog_fragment.replace("fogFar, vFogDepth", "fogFar + 310.0, vFogDepth"),
+      THREE.ShaderChunk.fog_fragment.replace("fogFar, vFogDepth", "fogFar + 390.0, vFogDepth"),
     );
   };
 
@@ -131,12 +133,13 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
 
   function tower(x: number, z: number, width: number, height: number, depth: number, color: number, facade: Facade, base = 0) {
     block(x, base, z, width, height, depth, color);
+    const streetFace = z + depth / 2;
     const pitch = facade === "grid" ? 2.0 : 1.8;
     for (let floor = 1; floor * pitch < height - 0.8; floor += 1) {
       const y = base + floor * pitch;
       if (facade === "glass") {
         const band = floor % 6 === 0 ? 0x3b777d : 0x193941;
-        block(x, y, z + depth / 2, width - 0.25, 0.18, 0.07, band);
+        block(x, y, streetFace, width - 0.25, 0.18, 0.07, band);
         block(x - width / 2, y, z, 0.07, 0.18, depth - 0.25, band);
       }
 
@@ -154,7 +157,7 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
             ? facade === "glass" ? (light < 3 ? 0xb5f1ef : 0x76babe) : (light < 5 ? 0xf1bf81 : 0xad7953)
             : stoneWindow;
           if (facade === "glass" && !lit) continue;
-          if (front) block(x + offset, y, z + depth / 2, size, windowHeight, 0.07, tint);
+          if (front) block(x + offset, y, streetFace, size, windowHeight, 0.07, tint);
           else block(x - width / 2, y, z + offset, 0.07, windowHeight, size, tint);
         }
       }
@@ -164,7 +167,7 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
         const panes = Math.round(span / 1.75);
         for (let pane = 1; pane < panes; pane += 1) {
           const offset = span * (pane / panes - 0.5);
-          if (front) block(x + offset, base, z + depth / 2, 0.11, height, 0.08, 0x447178);
+          if (front) block(x + offset, base, streetFace, 0.11, height, 0.08, 0x447178);
           else block(x - width / 2, base, z + offset, 0.08, height, 0.11, 0x447178);
         }
       }
@@ -250,7 +253,7 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
     shapedMesh(new THREE.CylinderGeometry(width * 0.16, width / 2, height, 8).toNonIndexed(), steel, x, base + height / 2, z);
   }
 
-  // Midtown is the long cluster ahead. Lower Manhattan appears to the right as the road turns.
+  // Midtown and Lower Manhattan share the far bank of the Hudson.
   const rearTowers = [0x223b44, 0x273a43, 0x333f42, 0x294854, 0x333538];
   for (let i = 0; i < 22; i += 1) {
     const height = 9 + (i * 13 % 22);
@@ -264,9 +267,6 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
     block(x, 0, z, 6 + (i * 5 % 10), height, 13, rearTowers[i % rearTowers.length]);
     if (i % 4 === 0) block(x, height, z, 5.1, 2.7, 5, concrete);
   }
-  for (let i = 0; i < 27; i += 1) {
-    block(183 + (i * 13 % 26), 0, -250 + i * 10.7, 11, 15 + (i * 23 % 29), 9 + (i * 5 % 11), rearTowers[i % rearTowers.length]);
-  }
 
   const blocksByDistrict = [
     [-178, -251, 19, 23, 17], [-154, -260, 19, 33, 19], [-132, -247, 16, 24, 13],
@@ -274,11 +274,10 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
     [-62, -249, 15, 27, 16], [-43, -252, 17, 29, 15], [-31, -278, 21, 48, 19],
     [3, -247, 11, 23, 16], [12, -278, 16, 42, 19], [28, -244, 15, 30, 14],
     [69, -253, 15, 25, 16], [84, -274, 17, 36, 15], [102, -243, 17, 18, 17],
-    [125, -257, 20, 32, 19], [144, -254, 17, 21, 17], [166, -236, 18, 32, 16],
-    [149, -215, 16, 23, 13], [179, -177, 17, 44, 14], [148, -147, 17, 29, 17],
-    [164, -134, 16, 21, 15], [147, -116, 17, 25, 17], [166, -98, 17, 22, 14],
-    [155, -76, 20, 26, 18], [171, -52, 17, 22, 19], [158, -33, 19, 26, 17],
-    [174, -12, 18, 20, 16], [166, 12, 19, 16, 19],
+    [121, -244, 12, 18, 13], [143, -258, 15, 26, 16], [154, -240, 15, 17, 15],
+    [176, -241, 16, 26, 14], [196, -261, 17, 37, 16], [220, -253, 18, 30, 18],
+    [244, -268, 15, 39, 17], [263, -245, 19, 24, 14], [287, -256, 17, 32, 16],
+    [309, -247, 18, 25, 13], [330, -252, 16, 21, 16],
   ];
   const facadeColors = [brick, blueGlass, limestone, greenGlass, concrete, 0x3f3530];
   blocksByDistrict.forEach(([x, z, width, height, depth], index) => {
@@ -293,15 +292,11 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
   });
 
   // A continuous, low warehouse district gives the skyline a believable base along the Hudson.
-  for (let i = 0; i < 36; i += 1) {
+  for (let i = 0; i < 58; i += 1) {
     const x = -208 + i * 9.35;
     const height = 3.8 + (i * 11 % 10) * 0.83;
     tower(x, -232 - (i * 7 % 6), 6.4 + (i * 7 % 4), height, 9, i % 3 === 0 ? concrete : brick, "stone");
     if (i % 4 === 0) block(x - 1, height, -232 - (i * 7 % 6), 3.4, 1.6, 2.8, concrete);
-  }
-  for (let i = 0; i < 22; i += 1) {
-    const z = -232 + i * 12;
-    tower(137 + (i * 7 % 9), z, 9, 5.2 + (i * 13 % 9), 7 + (i % 4), i % 3 === 0 ? limestone : brick, "stone");
   }
 
   // 432 Park Avenue and Hudson Yards frame the start of the Midtown profile.
@@ -370,22 +365,23 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
   }
   mast(55, -251, 58.4, 8.1, 1.12);
 
-  // Lower Manhattan: the square-to-octagon glass tower and its adjoining WTC cluster.
-  tower(161, -190, 16.5, 8.5, 16.5, 0x72818b, "glass");
-  facetedTower(161, -190, 8.5, 53, 16.5, 10.6, blueGlass, true);
-  shapedMesh(new THREE.BoxGeometry(10.67, 0.65, 10.67), steel, 161, 61.8, -190).rotation.y = Math.PI / 4;
-  mast(161, -190, 62.15, 17.5, 1.65);
-  tower(176, -208, 14, 39, 13, greenGlass, "glass");
-  tower(179, -153, 11.5, 35, 11, blueGlass, "glass");
-  tower(174, -225, 16, 28, 12, concrete, "glass");
-  tower(151, -165, 10.6, 32, 9.7, limestone, "stone");
-  tower(151, -165, 6.9, 8, 6.9, limestone, "stone", 32);
-  facetedTower(151, -165, 40, 5.5, 6.9, 1, 0x657e77);
+  // Keep One World Trade Center just off the driving line from the start to the end of the back straight.
+  const wtc = { x: 172, z: -306 };
+  tower(wtc.x, wtc.z, 16.5, 8.5, 16.5, 0x72818b, "glass");
+  facetedTower(wtc.x, wtc.z, 8.5, 53, 16.5, 10.6, blueGlass, true);
+  shapedMesh(new THREE.BoxGeometry(10.67, 0.65, 10.67), steel, wtc.x, 61.8, wtc.z).rotation.y = Math.PI / 4;
+  mast(wtc.x, wtc.z, 62.15, 17.5, 1.65);
+  tower(197, -296, 15, 41, 13, blueGlass, "glass");
+  tower(148, -282, 13, 44, 14, greenGlass, "glass");
+  tower(214, -274, 10.6, 32, 9.7, limestone, "stone");
+  tower(214, -274, 6.9, 8, 6.9, limestone, "stone", 32);
+  facetedTower(214, -274, 40, 5.5, 6.9, 1, 0x657e77);
 
-  // Water and quay sit beyond the road, pulling the two districts back from the circuit.
+  // The circuit and Manhattan have opposing banks, with one continuous river between them.
   const river = new THREE.Shape();
-  const banks = [[-480, -133], [0, -137], [50, -131], [66, -112], [73, 90], [128, 90],
-    [128, -155], [134, -194], [123, -221], [84, -222], [30, -219], [-480, -219]];
+  const banks = [[-530, circuitQuay + 5], [-110, circuitQuay + 5], [-55, circuitQuay],
+    [186, circuitQuay], [240, circuitQuay + 5], [530, circuitQuay + 5],
+    [530, manhattanQuay], [-530, manhattanQuay]];
   banks.forEach(([x, z], i) => {
     if (i === 0) river.moveTo(x, -z);
     else river.lineTo(x, -z);
@@ -395,26 +391,50 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
   riverGeometry.rotateX(-Math.PI / 2);
   shapedMesh(riverGeometry, 0x102732, 0, 0.023, 0);
 
-  block(-225, 0.02, -220, 510, 0.6, 1.3, 0x484d45);
-  block(57, 0.02, -220, 54, 0.6, 1.3, 0x484d45);
-  block(128.5, 0.02, -30, 1.3, 0.6, 240, 0x484d45);
-  for (const [x, depth, width] of [[-95, 15, 8], [-47, 11, 5.8], [4, 19, 10], [58, 12, 5.5]]) {
-    block(x, 0.12, -219 + depth / 2, width, 0.48, depth, 0x3e4440);
-  }
-  for (const [z, width, depth] of [[-145, 15, 6.2], [-119, 24, 7.8], [-86, 16, 5.6], [-43, 20, 5.8]]) {
-    block(128 - width / 2, 0.12, z, width, 0.48, depth, 0x3e4440);
-  }
-  for (let i = 0; i < 96; i += 1) {
-    const color = i % 4 === 0 ? 0x2a5563 : 0x183942;
-    block(-203 + (i * 157 % 278), 0.025, -216 + (i * 11 % 29), 1.6 + (i * 7 % 10), 0.005, 0.28, color);
-    block(99 + (i * 13 % 24), 0.025, -151 + (i * 29 % 221), 0.28, 0.005, 1.6 + (i * 7 % 10), color);
-  }
-  for (const [x, color] of [[-107, 0x56bbc4], [-47, 0xca925d], [4, 0x6bc4c8], [58, 0x53abb7], [83, 0xb88458]]) {
-    block(x, 0.66, -220, 1.35, 0.48, 0.48, color);
-    for (let i = 0; i < 24; i += 1) {
-      const tint = new THREE.Color(0x133540).lerp(new THREE.Color(color), 0.53 * (1 - i / 24));
-      block(x + ((i * 7 % 11) - 5) * 0.42, 0.032, -218 + i * 1.35, 1.2 + (i * 5 % 7), 0.004, 0.38, tint.getHex());
+  block(65.5, 0.02, circuitQuay, 241, 0.52, 1.6, 0x455256);
+  block(0, 0.02, manhattanQuay, 990, 1.05, 2.6, 0x444f52);
+  block(0, 1.07, manhattanQuay, 990, 0.19, 2.75, 0x687372);
+
+  function pier(x: number, width: number, length: number, lampColor: number) {
+    const end = circuitQuay - length;
+    const center = circuitQuay - length / 2;
+    const deck = 1.16;
+    block(x, 0.85, center, width, 0.31, length, 0x506166);
+    for (const side of [-1, 1]) {
+      const edge = x + side * (width / 2 - 0.35);
+      block(edge, deck + 0.54, center, 0.19, 0.18, length, steel);
+      for (let z = circuitQuay - 1.25; z > end; z -= 6) {
+        block(edge, 0, z, 0.43, deck + 0.78, 0.43, 0x4d5a57);
+      }
+      for (const z of [circuitQuay - 4, center, end + 1.25]) {
+        block(edge, deck, z, 0.3, 2.3, 0.3, 0x4d5a57);
+        block(edge, deck + 2.3, z, 1.3, 0.63, 0.95, lampColor);
+      }
     }
+    block(x, deck + 0.54, end + 0.35, width, 0.18, 0.19, steel);
+
+    const waterTint = new THREE.Color(0x102732);
+    const lightTint = new THREE.Color(lampColor);
+    const tint = new THREE.Color();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 25; i += 1) {
+        const falloff = 1 - i / 25;
+        const strength = falloff * (i % 5 === 0 ? 0.74 : 0.36);
+        const rippleX = x + side * (width / 2 + 3 + (i * 5 % 9) * 0.64);
+        const rippleZ = circuitQuay - 2.5 - i * 2.0;
+        tint.copy(waterTint).lerp(lightTint, strength);
+        block(rippleX, 0.032, rippleZ, 3 + (i * 7 % 8), 0.004, 1.6, tint.getHex());
+      }
+    }
+  }
+
+  pier(93, 12, 29, 0x53dcda);
+  pier(119, 13, 24, 0xffb86b);
+  for (let i = 0; i < 100; i += 1) {
+    const color = i % 4 === 0 ? 0x2a5563 : 0x183942;
+    const x = -345 + (i * 157 % 695);
+    const z = manhattanQuay + 3 + (i * 11 % 48);
+    block(x, 0.025, z, 1.6 + (i * 7 % 10), 0.005, 0.35, color);
   }
 
   const geometry = shadeGeometry(new THREE.BoxGeometry(), 0xffffff);
