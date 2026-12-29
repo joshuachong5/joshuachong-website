@@ -26,9 +26,10 @@ export function MathExhibit({ dialogRef }: { dialogRef: RefObject<HTMLDialogElem
           <p>{mathMAddicts.summary}</p>
         </section>
         <p>
-          I still start with a baseline when I work through a problem. At CMU Racing, I used
-          the track centerline as a reference to see how much lap time my optimized racing
-          line saved in simulation.
+          I still use the habits I learned in competitive math when I write code. I start with
+          a small example, look for a pattern, and test whether it holds in trickier cases.
+          What I like about computer science is that I can turn a mathematical idea into
+          an algorithm and see it solve a real problem.
         </p>
       </div>
     </dialog>

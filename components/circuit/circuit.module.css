@@ -398,15 +398,15 @@
   display: none;
 }
 
-.run:is([data-open-stop="vex"], [data-open-stop="chess"]) .actions .action,
-.run[data-open-stop="math"] .actions .action:last-child {
+.run:is([data-open-stop="vex"], [data-open-stop="chess"], [data-open-stop="math"]) .actions .action {
   background: #172430;
   color: var(--light);
   box-shadow: inset 0 0 0 1px #678298;
 }
 
-.run:is([data-open-stop="vex"], [data-open-stop="chess"]) .actions .action:hover,
-.run[data-open-stop="math"] .actions .action:last-child:hover { background: #304255; }
+.run:is([data-open-stop="vex"], [data-open-stop="chess"], [data-open-stop="math"]) .actions .action:hover {
+  background: #304255;
+}
 
 .stationPanel {
   position: absolute;
@@ -417,19 +417,19 @@
 }
 
 .chessBoard,
-.mathBoard {
+.mathSculpture {
   border-radius: 0.2rem;
   cursor: pointer;
 }
 
 .chessBoard[hidden],
-.mathBoard[hidden],
+.mathSculpture[hidden],
 .run:not([data-open-stop="chess"]) .chessBoard,
-.run:not([data-open-stop="math"]) .mathBoard {
+.run:not([data-open-stop="math"]) .mathSculpture {
   display: none;
 }
 
-.chessBoard span {
+:is(.chessBoard, .mathSculpture) span {
   position: absolute;
   top: 100%;
   left: 50%;
@@ -444,16 +444,21 @@
   white-space: nowrap;
 }
 
+.mathSculpture span {
+  top: auto;
+  bottom: 3%;
+  translate: -50%;
+  padding-block: 0.2rem;
+}
+
 .chessBoard:hover,
 .run .chessBoard:focus-visible,
-.mathBoard:hover,
-.run .mathBoard:focus-visible {
+.run .mathSculpture:focus-visible {
   outline: 2px solid #f6c985;
   outline-offset: 0;
 }
 
-.chessBoard:hover span,
-.chessBoard:focus-visible span {
+:is(.chessBoard, .mathSculpture):is(:hover, :focus-visible) span {
   background: #f6c985;
   color: #232a26;
 }

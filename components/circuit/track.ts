@@ -50,7 +50,7 @@ export const circuitStops = {
   cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24 },
   vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80 },
   chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139 },
-  math: { label: "Competitive Math", shortName: "the math pavilion", interior: "Math pavilion", bay: BACK_STRAIGHT_START + 58, stop: BACK_STRAIGHT_START + 34 },
+  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: BACK_STRAIGHT_START + 58, stop: BACK_STRAIGHT_START + 34 },
 };
 
 export type CircuitStopId = keyof typeof circuitStops;
@@ -63,7 +63,7 @@ export const projectStations = [
   { id: "technical-leadership", sign: ["Technical", "Leadership"] },
 ] as const;
 
-export type CircuitExhibitId = (typeof projectStations)[number]["id"] | "chess-board" | "math-board";
+export type CircuitExhibitId = (typeof projectStations)[number]["id"] | "chess-board" | "math-sculpture";
 
 export const leadershipColumns = [
   { id: "plan", label: "Plan", card: ["Owners", "and scope"], accent: "#edc889" },

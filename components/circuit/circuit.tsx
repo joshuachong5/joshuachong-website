@@ -308,7 +308,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       cmr: "Open garage",
       vex: "Visit field",
       chess: "Visit chess plaza",
-      math: "Visit math pavilion",
+      math: "Visit math stop",
     }[currentStop];
     onAction = () => visitStop(currentStop);
   } else if (ending) {
@@ -429,15 +429,17 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
         </button>
 
         <button
-          ref={(element) => { stationPanels.current["math-board"] = element; }}
+          ref={(element) => { stationPanels.current["math-sculpture"] = element; }}
           type="button"
-          className={`${styles.stationPanel} ${styles.mathBoard}`}
+          className={`${styles.stationPanel} ${styles.mathSculpture}`}
           hidden
-          aria-label="Open the math exhibit from the chalkboard"
+          aria-label="View details about competitive math from the puzzle sculpture"
           aria-haspopup="dialog"
           aria-controls="math-exhibit"
           onClick={() => mathDialog.current?.showModal()}
-        />
+        >
+          <span aria-hidden="true">View details ↗</span>
+        </button>
 
         {openStop === "cmr" && (
           <ul className="sr-only" aria-label="Garage project stations">
@@ -480,7 +482,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <div className={styles.actions}>
             {view === "unavailable" && <p className={styles.viewStatus} role="status">3D view unavailable. Explore with the map.</p>}
             {pendingStop && <p className={styles.viewStatus} role="status">Driving to {circuitStops[pendingStop].shortName}</p>}
-            {(openStop === "math" || (currentStop === "math" && view === "unavailable")) && (
+            {currentStop === "math" && view === "unavailable" && (
               <button
                 type="button"
                 className={styles.action}

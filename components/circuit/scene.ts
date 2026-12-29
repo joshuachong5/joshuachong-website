@@ -1512,7 +1512,7 @@ export function createCircuitScene(
   let insideDestination = false;
   let panelsProjected = false;
   let chessBoardProjected = false;
-  let mathBoardProjected = false;
+  let mathSculptureProjected = false;
   let vexExhibitProjected = false;
   let replayActive = false;
   let replayExit = 0;
@@ -1618,10 +1618,10 @@ export function createCircuitScene(
       onPanelProjection("chess-board", chessSettled ? projectPanel(chess.board, camera, viewport) : null);
     }
     chessBoardProjected = chessSettled;
-    if (mathSettled || mathBoardProjected) {
-      onPanelProjection("math-board", mathSettled ? projectPanel(math.board, camera, viewport) : null);
+    if (mathSettled || mathSculptureProjected) {
+      onPanelProjection("math-sculpture", mathSettled ? projectPanel(math.hitArea, camera, viewport) : null);
     }
-    mathBoardProjected = mathSettled;
+    mathSculptureProjected = mathSettled;
     if (vexSettled) {
       const { exhibitPlane, exhibitBottom } = competition;
       const halfHeight = exhibitPlane.geometry.parameters.height / 2;
