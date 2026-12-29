@@ -6,6 +6,7 @@ import { CircuitMap } from "./circuit-map";
 import { ChessExhibit } from "./chess-exhibit";
 import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
+import { nycSolarElevation } from "./nyc-daylight";
 import { SlamStation } from "./slam-station";
 import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackHeading, type CircuitExhibitId, type CircuitStopId } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
@@ -73,6 +74,12 @@ export function Circuit() {
     if (!element) return;
     let cancelled = false;
 
+    function syncSky() {
+      const elevation = nycSolarElevation(new Date());
+      if (stage.current) stage.current.dataset.sky = elevation > 2 ? "day" : elevation > -9 ? "twilight" : "night";
+      scene.current?.setSunElevation(elevation);
+    }
+
     function unavailable() {
       trajectoryDialog.current?.close();
       localizationDialog.current?.close();
@@ -91,6 +98,9 @@ export function Circuit() {
     }
 
     element.addEventListener("webglcontextlost", unavailable);
+    syncSky();
+    const skyClock = window.setInterval(syncSky, 60_000);
+    document.addEventListener("visibilitychange", syncSky);
     import("./scene").then(({ createCircuitScene }) => {
       if (cancelled) return;
       scene.current = createCircuitScene(element, (id, projection) => {
@@ -101,6 +111,7 @@ export function Circuit() {
         const { width, height, transform } = projection;
         Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, transform });
       });
+      syncSky();
       scene.current.setPosition(position.current, true);
       if (destinationView.current) scene.current.setDestination(destinationView.current, true);
       setView("ready");
@@ -110,6 +121,8 @@ export function Circuit() {
 
     return () => {
       cancelled = true;
+      window.clearInterval(skyClock);
+      document.removeEventListener("visibilitychange", syncSky);
       element.removeEventListener("webglcontextlost", unavailable);
       scene.current?.destroy();
       scene.current = null;

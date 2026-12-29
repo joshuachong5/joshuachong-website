@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { buildChessPlaza } from "./chess-plaza";
+import { buildManhattanSkyline } from "./manhattan-skyline";
 import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
 import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
 import { buildVexRobot } from "./vex-robot";
@@ -45,7 +46,7 @@ function buildRoad(scene: THREE.Scene) {
   const guide = new THREE.MeshBasicMaterial({ color: 0x2589ed });
   const guideEdge = new THREE.MeshBasicMaterial({ color: 0x205a9d });
 
-  box(scene, paint(0x707769), [700, 0.2, 700], [0, -0.13, -90]);
+  box(scene, paint(0x414a51), [1080, 0.2, 920], [0, -0.13, -140]);
   ribbon(scene, apron, -20, end, -7.4, 9.7, 0);
   ribbon(scene, asphalt, -20, end, -TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.014);
   ribbon(scene, white, -20, end, -5.22, -5.11, 0.024);
@@ -1381,20 +1382,6 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   return { hotspots: [sign], setRun };
 }
 
-function buildBackdrop(scene: THREE.Scene) {
-  const ridge = paint(0x788984);
-  ridge.flatShading = true;
-  for (const [x, z, width, height, depth] of [
-    [-170, -173, 74, 31, 48], [-106, -199, 79, 24, 55], [-35, -237, 75, 32, 56],
-    [40, -248, 81, 27, 57], [121, -258, 73, 34, 57], [208, -272, 84, 38, 62], [261, -229, 63, 30, 48],
-  ]) {
-    const hill = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), ridge);
-    hill.position.set(x, 0, z);
-    hill.scale.set(width, height, depth);
-    scene.add(hill);
-  }
-}
-
 function buildCockpit(camera: THREE.PerspectiveCamera) {
   const cockpit = new THREE.Group();
   cockpit.position.y = -0.14;
@@ -1476,13 +1463,13 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   renderer.toneMappingExposure = 1.32;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xa5b3b5, 61, 280);
+  scene.fog = new THREE.Fog(0x284552, 76, 320);
   scene.add(new THREE.HemisphereLight(0xdce9ff, 0x8c7a62, 2.15));
   const sun = new THREE.DirectionalLight(0xffe0b1, 2.45);
   sun.position.set(-45, 27, 32);
   scene.add(sun);
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.07, 420);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.07, 680);
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const lookAt = new THREE.Vector3();
@@ -1493,7 +1480,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
   const chess = buildChessPlaza(scene, signAnisotropy);
-  buildBackdrop(scene);
+  const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
 
   let position = 0;
@@ -1705,6 +1692,10 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   return {
     setPosition,
     setDestination,
+    setSunElevation(elevation: number) {
+      updateSky(elevation);
+      render();
+    },
     travelTo(id: CircuitStopId, onPosition: (distance: number) => void, onArrival: () => void) {
       const end = circuitStops[id].stop;
       travel = {
@@ -1742,6 +1733,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
       observer.disconnect();
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;
+        if (object instanceof THREE.InstancedMesh) object.dispose();
         object.geometry.dispose();
         const { material } = object;
         if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
