@@ -45,7 +45,7 @@ function scrollToDistance(run: HTMLElement, stage: HTMLElement, distance: number
   window.scrollTo({ top: start + distance / TRACK_LENGTH * length, behavior });
 }
 
-export function Circuit() {
+export function Circuit({ headingFontClassName }: { headingFontClassName: string }) {
   const run = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -126,6 +126,13 @@ export function Circuit() {
         if (!projection) return;
         const { width, height, transform } = projection;
         Object.assign(panel.style, { width: `${width}px`, height: `${height}px`, transform });
+      }, (projection) => {
+        const button = vexExhibitAction.current;
+        if (!button) return;
+        button.hidden = !projection;
+        if (!projection) return;
+        const { width, height, transform } = projection;
+        Object.assign(button.style, { width: `${width}px`, height: `${height}px`, transform });
       });
       syncSky();
       scene.current.setPosition(position.current, true);
@@ -305,7 +312,7 @@ export function Circuit() {
   return (
     <main
       ref={run}
-      className={styles.run}
+      className={`${styles.run} ${headingFontClassName}`}
       style={circuitSize}
       aria-labelledby="circuit-title"
       data-open-stop={openStop ?? undefined}
@@ -339,10 +346,9 @@ export function Circuit() {
         <div className={styles.vignette} aria-hidden="true" />
 
         <div className={styles.intro}>
-          <p className={styles.eyebrow}>{profile.tagline}</p>
           <h1 id="circuit-title">{profile.name}</h1>
           <p className={styles.summary}>
-            I build software for robotics and autonomous systems, including path planning for driverless race cars.
+            I’m from New York City and study computer science at Carnegie Mellon. I build software for robotics and autonomous systems, including path planning for driverless race cars.
           </p>
           <p className={styles.instructions}>
             {reducedMotion ? "Choose a stop on the circuit map." : "Scroll to drive or use the map."}
@@ -420,6 +426,21 @@ export function Circuit() {
           </ul>
         )}
 
+        <button
+          ref={vexExhibitAction}
+          type="button"
+          className={`${styles.action} ${styles.exhibitAction}`}
+          hidden
+          aria-haspopup="dialog"
+          aria-controls="vex-exhibit"
+          onClick={() => {
+            robotDialog.current?.showModal();
+            setRobotExhibitOpen(true);
+          }}
+        >
+          Open exhibit <span aria-hidden="true">↗</span>
+        </button>
+
         {replayingVex && (
           <VexReplay
             autoPlay={!reducedMotion}
@@ -430,21 +451,6 @@ export function Circuit() {
 
         <div className={styles.bottom} hidden={replayingVex}>
           <div className={styles.location}>
-            {openStop === "vex" && (
-              <button
-                ref={vexExhibitAction}
-                type="button"
-                className={`${styles.action} ${styles.exhibitAction}`}
-                aria-haspopup="dialog"
-                aria-controls="vex-exhibit"
-                onClick={() => {
-                  robotDialog.current?.showModal();
-                  setRobotExhibitOpen(true);
-                }}
-              >
-                Open exhibit <span aria-hidden="true">↗</span>
-              </button>
-            )}
             <p className={styles.locationLabel}>{openStop ? circuitStops[openStop].interior : currentStop ? "Pit stop" : "Circuit position"}</p>
             <p className={styles.locationName}>{currentStop ? circuitStops[currentStop].label : trackSection}</p>
             <div className={styles.progress} role="progressbar" aria-label="Progress through the circuit" aria-valuenow={Math.round(distance / TRACK_LENGTH * 100)}>

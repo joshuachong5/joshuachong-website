@@ -142,7 +142,6 @@
   opacity: 0;
 }
 
-.eyebrow,
 .locationLabel {
   color: var(--amber);
   font-family: var(--font-geist-mono), monospace;
@@ -153,12 +152,17 @@
   text-transform: uppercase;
 }
 
+.intro h1,
+.approachTitle h2 {
+  font-family: var(--font-circuit-heading), var(--font-geist-sans), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
 .intro h1 {
-  margin: 0.48rem 0 0.95rem;
+  margin: 0 0 0.95rem;
   color: #fff;
   font-size: clamp(3.25rem, 8vw, 7.5rem);
-  font-weight: 730;
-  letter-spacing: -0.074em;
   line-height: 0.97;
   text-wrap: balance;
 }
@@ -179,8 +183,6 @@
   margin: 0;
   color: #fff;
   font-size: clamp(2rem, 4vw, 3.75rem);
-  font-weight: 730;
-  letter-spacing: -0.065em;
   line-height: 1;
   text-wrap: balance;
 }
@@ -382,8 +384,18 @@
 }
 
 .exhibitAction {
-  margin-bottom: 0.7rem;
-  pointer-events: auto;
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  min-height: 0;
+  padding: 0 0.55rem;
+  transform-origin: 0 0;
+  box-shadow: 0 4px 16px #11182185;
+}
+
+.exhibitAction[hidden],
+.run[data-vex-replay] .exhibitAction {
+  display: none;
 }
 
 .run:is([data-open-stop="vex"], [data-open-stop="chess"]) .actions .action {

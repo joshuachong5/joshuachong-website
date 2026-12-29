@@ -46,7 +46,7 @@ function buildRoad(scene: THREE.Scene) {
   const guide = new THREE.MeshBasicMaterial({ color: 0x2589ed });
   const guideEdge = new THREE.MeshBasicMaterial({ color: 0x205a9d });
 
-  box(scene, paint(0x414a51), [1080, 0.2, 920], [0, -0.13, -140]);
+  box(scene, paint(0x414a51), [2500, 0.2, 1270], [0, -0.13, -40]);
   ribbon(scene, apron, -20, end, -7.4, 9.7, 0);
   ribbon(scene, asphalt, -20, end, -TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.014);
   ribbon(scene, white, -20, end, -5.22, -5.11, 0.024);
@@ -1385,7 +1385,14 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   }
 
   setRun(null);
-  return { hotspots: [sign], setRun };
+  const exhibitBottom = fieldY + 2.82;
+  const exhibitPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.52), new THREE.MeshBasicMaterial());
+  exhibitPlane.position.set(center, exhibitBottom + 0.26, 0);
+  // The audience wall stake sits on the -X wall of the field.
+  exhibitPlane.rotation.y = -Math.PI / 2;
+  exhibitPlane.visible = false;
+  pavilion.add(exhibitPlane);
+  return { hotspots: [sign], setRun, exhibitPlane, exhibitBottom };
 }
 
 function buildCockpit(camera: THREE.PerspectiveCamera) {
@@ -1462,7 +1469,11 @@ function projectPanel(panel: THREE.Mesh<THREE.PlaneGeometry>, camera: THREE.Came
   return { width: cssWidth, height: cssHeight, transform: `matrix3d(${matrix.join(",")})` };
 }
 
-export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection: (id: CircuitExhibitId, projection: PanelProjection | null) => void) {
+export function createCircuitScene(
+  canvas: HTMLCanvasElement,
+  onPanelProjection: (id: CircuitExhibitId, projection: PanelProjection | null) => void,
+  onVexExhibitProjection: (projection: PanelProjection | null) => void,
+) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1475,7 +1486,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   sun.position.set(-45, 27, 32);
   scene.add(sun);
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.07, 680);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.07, 1100);
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const lookAt = new THREE.Vector3();
@@ -1499,6 +1510,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
   let insideDestination = false;
   let panelsProjected = false;
   let chessBoardProjected = false;
+  let vexExhibitProjected = false;
   let replayActive = false;
   let replayExit = 0;
   let travel: {
@@ -1577,7 +1589,8 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
     camera.updateProjectionMatrix();
     const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
     const chessSettled = destinationProgress === 1 && insideDestination && destination === "chess";
-    if (garageSettled || chessSettled) {
+    const vexSettled = destinationProgress === 1 && insideDestination && destination === "vex" && !replayActive && replayExit === 0;
+    if (garageSettled || chessSettled || vexSettled) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
     }
@@ -1594,6 +1607,28 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
       onPanelProjection("chess-board", chessSettled ? projectPanel(chess.board, camera, viewport) : null);
     }
     chessBoardProjected = chessSettled;
+    if (vexSettled) {
+      const { exhibitPlane, exhibitBottom } = competition;
+      const halfHeight = exhibitPlane.geometry.parameters.height / 2;
+      exhibitPlane.scale.setScalar(1);
+      exhibitPlane.position.y = exhibitBottom + halfHeight;
+      exhibitPlane.updateMatrixWorld();
+      let projection = projectPanel(exhibitPlane, camera, viewport);
+      if (projection) {
+        // Keep the button legible on narrow displays without moving its lower edge off the ladder.
+        const scale = Math.max(1, 124 / projection.width, 44 / projection.height);
+        if (scale > 1) {
+          exhibitPlane.scale.setScalar(scale);
+          exhibitPlane.position.y = exhibitBottom + halfHeight * scale;
+          exhibitPlane.updateMatrixWorld();
+          projection = projectPanel(exhibitPlane, camera, viewport);
+        }
+      }
+      onVexExhibitProjection(projection);
+    } else if (vexExhibitProjected) {
+      onVexExhibitProjection(null);
+    }
+    vexExhibitProjected = vexSettled;
     renderer.render(scene, camera);
   }
 
