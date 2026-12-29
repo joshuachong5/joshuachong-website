@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
 import { ChessExhibit } from "./chess-exhibit";
@@ -8,7 +8,7 @@ import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
 import { nycSolarElevation } from "./nyc-daylight";
 import { SlamStation } from "./slam-station";
-import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackHeading, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackSectionLabel, type CircuitExhibitId, type CircuitStopId } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
 import { VexExhibit } from "./vex-exhibit";
 import { VexReplay } from "./vex-replay";
@@ -16,6 +16,21 @@ import type { createCircuitScene } from "./scene";
 import styles from "./circuit.module.css";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+const circuitSize = { "--track-length": TRACK_LENGTH } as CSSProperties;
+const approachTitles = {
+  cmr: {
+    title: circuitStops.cmr.label,
+    description: "I’m the Path Planning Captain. I work on how our driverless race car finds its position, maps the track, and chooses a faster racing line.",
+  },
+  vex: {
+    title: "VEX Robotics · Team 955R",
+    description: "VEX is where I got into robotics. I programmed Team 955R’s autonomous routines, and we qualified for the World Championship three times.",
+  },
+  chess: {
+    title: circuitStops.chess.label,
+    description: "I played competitively from ages 5 to 13. Chess taught me to think several moves ahead, and I later wrote my own C++ engine.",
+  },
+};
 
 function scrollRange(run: HTMLElement, stage: HTMLElement) {
   const stickyTop = parseFloat(getComputedStyle(stage).top) || 0;
@@ -58,9 +73,10 @@ export function Circuit() {
   const [replayingVex, setReplayingVex] = useState(false);
 
   const currentStop = openStop ?? circuitStopIds.find((id) => isNearStop(distance, id)) ?? null;
+  const approachStop = !openStop && (!pendingStop || pendingStop === currentStop) ? currentStop : null;
   const starting = !currentStop && distance < circuitStops.cmr.stop;
   const ending = distance >= TRACK_LENGTH - 0.5;
-  const trackSection = starting ? "Pit entry" : ending ? "Turn 1 exit" : trackHeading(distance) > 0 ? "Turn 1" : "Pit straight";
+  const trackSection = starting ? "Pit entry" : ending ? "Finish" : trackSectionLabel(distance);
 
   const cancelVisit = useCallback(() => {
     if (!pendingDestination.current) return;
@@ -290,6 +306,7 @@ export function Circuit() {
     <main
       ref={run}
       className={styles.run}
+      style={circuitSize}
       aria-labelledby="circuit-title"
       data-open-stop={openStop ?? undefined}
       data-traveling={pendingStop ?? undefined}
@@ -331,6 +348,13 @@ export function Circuit() {
             {reducedMotion ? "Choose a stop on the circuit map." : "Scroll to drive or use the map."}
           </p>
         </div>
+
+        {circuitStopIds.map((id) => (
+          <div key={id} className={styles.approachTitle} data-visible={approachStop === id} aria-hidden={approachStop !== id}>
+            <h2>{approachTitles[id].title}</h2>
+            <p>{approachTitles[id].description}</p>
+          </div>
+        ))}
 
         <CircuitMap distance={distance} currentStop={currentStop} onVisitStop={visitStop} />
 

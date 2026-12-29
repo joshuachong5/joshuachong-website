@@ -7,7 +7,7 @@ import { buildVexRobot } from "./vex-robot";
 import { blueCornerRings, blueGoalRings, blueStackBases, goalDropDuration, goalFlipDuration, intakeDepth, skillsGoals, skillsRedRings, vexGoalPose, vexGoalRuns, vexHang, vexHangPitch, vexIntakeTime, vexPose, vexRingRadius, vexRingTransfers, vexRobotScale } from "./vex-run";
 import silverstone from "@/data/silverstone-lines.json";
 import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
-import { circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackHeading, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { BACK_STRAIGHT_START, circuitStops, leadershipColumns, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
 
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
@@ -57,19 +57,21 @@ function buildRoad(scene: THREE.Scene) {
     box(scene, concrete, [16, 0.2, 25], [15.4, 0.02, -circuitStops[id].bay]);
   }
 
-  for (let distance = 3; distance < 104; distance += 5) {
-    ribbon(scene, white, distance, distance + 2.4, 6.44, 6.53, 0.038);
-  }
-
-  for (let distance = 96; distance < end; distance += 2.3) {
+  for (let distance = 96; distance < BACK_STRAIGHT_START + 6; distance += 2.3) {
     const material = Math.round((distance - 96) / 2.3) % 2 === 0 ? red : white;
     ribbon(scene, material, distance, distance + 2.3, 5.24, 5.88, 0.04);
   }
 
-  for (let row = 0; row < 2; row += 1) {
-    for (let column = 0; column < 12; column += 1) {
-      if ((row + column) % 2 === 0) {
-        ribbon(scene, white, 9 + row * 0.44, 9 + (row + 1) * 0.44, -5.1 + column * 0.85, -4.25 + column * 0.85, 0.034);
+  for (const [from, to] of [[3, 104], [BACK_STRAIGHT_START + 9, TRACK_LENGTH - 4]]) {
+    for (let distance = from; distance < to; distance += 5) {
+      ribbon(scene, white, distance, distance + 2.4, 6.44, 6.53, 0.038);
+    }
+  }
+
+  for (const line of [9, TRACK_LENGTH - 4]) {
+    for (let row = 0; row < 2; row += 1) {
+      for (let column = row; column < 12; column += 2) {
+        ribbon(scene, white, line + row * 0.44, line + (row + 1) * 0.44, -5.1 + column * 0.85, -4.25 + column * 0.85, 0.034);
       }
     }
   }
@@ -1508,7 +1510,7 @@ export function createCircuitScene(canvas: HTMLCanvasElement, onPanelProjection:
 
   function render() {
     const here = trackPoint(position, RACING_LINE_OFFSET);
-    const heading = trackHeading(position);
+    const { heading } = here;
     camera.position.set(here.x, 1.74, -here.y);
     lookAt.set(here.x + 13 * Math.sin(heading), 0.82, -here.y - 13 * Math.cos(heading));
     // Use the field of view to fit the roadside plaza while the cockpit faces the track.
