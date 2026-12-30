@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { box, paint, signPanel } from "./scene-primitives";
+import { box, paint } from "./scene-primitives";
 import { circuitStops, trackPoint } from "./track";
 
 function buildPavilionForecourt(pavilion: THREE.Group) {
@@ -98,8 +98,8 @@ function buildPuzzleSculpture(display: THREE.Group) {
   return hitArea;
 }
 
-export function buildMathPavilion(scene: THREE.Scene, anisotropy: number) {
-  const { label, bay } = circuitStops.math;
+export function buildMathPavilion(scene: THREE.Scene) {
+  const { bay } = circuitStops.math;
   const origin = trackPoint(bay, 9.6);
   const pavilion = new THREE.Group();
   pavilion.position.set(origin.x, 0.08, -origin.y);
@@ -145,22 +145,9 @@ export function buildMathPavilion(scene: THREE.Scene, anisotropy: number) {
   const pencil = box(notebook, wood, [0.022, 0.022, 0.32], [0.39, 0.02, 0.02]);
   pencil.rotation.y = -0.29;
 
-  const roadside = new THREE.Group();
-  roadside.position.set(0.1, 0, 5.4);
-  roadside.rotation.y = -0.55;
-  pavilion.add(roadside);
-  const sign = signPanel([label], 3.1, 0.62, { trimColor: "#d3a96e", fontSize: 116, anisotropy });
-  sign.position.set(0, 2.2, 0.08);
-  roadside.add(sign);
-  box(roadside, steel, [3.22, 0.74, 0.15], [0, 2.2, 0]);
-  for (const x of [-1.27, 1.27]) {
-    box(roadside, steel, [0.12, 1.88, 0.12], [x, 0.94, 0]);
-  }
-
   return {
     camera: pavilion.localToWorld(new THREE.Vector3(-1.2, 2.32, 4.65)),
     focus: display.localToWorld(new THREE.Vector3(0.15, 1.6, 0)),
     hitArea,
-    hotspots: [sign],
   };
 }

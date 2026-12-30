@@ -563,16 +563,6 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   }
   box(door, doorTrack, [0.14, 0.11, 12.44], [0.068, -3.14, 0]);
 
-  const blade = signPanel(["Carnegie Mellon", "Racing"], 4.9, 1.5, {
-    trimColor: "#b7333e",
-    fontSize: 132,
-    anisotropy: signAnisotropy,
-  });
-  blade.position.set(-2.35, 3.79, 8.37);
-  garage.add(blade);
-  box(garage, fascia, [5.02, 1.62, 0.18], [-2.35, 3.79, 8.25]);
-  box(garage, doorTrack, [1.08, 0.18, 0.56], [-0.28, 3.79, 8.02]);
-
   const screens = {
     "trajectory-optimization": trajectoryMonitor(signAnisotropy),
     localization: localizationMonitor(signAnisotropy),
@@ -649,7 +639,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
     }
   });
 
-  return { door, hotspots: [doorFace, blade], screens, titles };
+  return { door, hotspots: [doorFace], screens, titles };
 }
 
 function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
@@ -692,14 +682,6 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   fieldLight.position.set(4, 5.35, -2);
   fieldLight.target.position.set(6, 0.34, 0);
   pavilion.add(fieldLight, fieldLight.target);
-
-  const sign = signPanel(["VEX Robotics"], 4.85, 1.36, {
-    trimColor: "#e4b64c", fontSize: 121, anisotropy,
-  });
-  sign.position.set(-2.2, 4.22, 7.46);
-  pavilion.add(sign);
-  box(pavilion, dark, [5.04, 1.53, 0.17], [-2.2, 4.22, 7.36]);
-  box(pavilion, frame, [1.79, 0.16, 0.21], [0.51, 4.22, 7.27]);
 
   const center = 6.15;
   const edge = 3.6;
@@ -1394,7 +1376,7 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   exhibitPlane.rotation.y = -Math.PI / 2;
   exhibitPlane.visible = false;
   pavilion.add(exhibitPlane);
-  return { hotspots: [sign], setRun, exhibitPlane, exhibitBottom };
+  return { setRun, exhibitPlane, exhibitBottom };
 }
 
 function buildCockpit(camera: THREE.PerspectiveCamera) {
@@ -1498,9 +1480,9 @@ export function createCircuitScene(
   const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
-  const chess = buildChessPlaza(scene, signAnisotropy);
+  const chess = buildChessPlaza(scene);
   const research = buildResearchStop(scene, signAnisotropy);
-  const math = buildMathPavilion(scene, signAnisotropy);
+  const math = buildMathPavilion(scene);
   const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
 
@@ -1791,10 +1773,7 @@ export function createCircuitScene(
     },
     hitDestination(clientX: number, clientY: number): CircuitStopId | null {
       if (hits(clientX, clientY, garage.hotspots)) return "cmr";
-      if (hits(clientX, clientY, competition.hotspots)) return "vex";
-      if (hits(clientX, clientY, chess.hotspots)) return "chess";
       if (hits(clientX, clientY, research.hotspots)) return "research";
-      if (hits(clientX, clientY, math.hotspots)) return "math";
       return null;
     },
     destroy() {

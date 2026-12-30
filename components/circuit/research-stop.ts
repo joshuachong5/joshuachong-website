@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { researchPublications } from "./research-publications";
-import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
+import { box, canvasPanel, paint } from "./scene-primitives";
 import { circuitStops, trackPoint } from "./track";
 
 function buildPullOff(scene: THREE.Scene, bay: number) {
@@ -202,23 +202,10 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
     box(bench, steel, [0.12, 0.44, 0.37], [x, 0.22, 0]);
   }
 
-  const entrance = trackPoint(bay - 8.5, 9.25);
-  const roadside = new THREE.Group();
-  roadside.position.set(entrance.x, 0.06, -entrance.y);
-  roadside.rotation.y = -entrance.heading - 0.49;
-  scene.add(roadside);
-  box(roadside, steel, [3.76, 0.83, 0.16], [0, 2.19, 0]);
-  for (const x of [-1.48, 1.48]) {
-    box(roadside, steel, [0.13, 1.8, 0.15], [x, 0.9, 0]);
-  }
-  const sign = signPanel(["Technology Ethics"], 3.62, 0.7, { trimColor: "#77d5c4", fontSize: 103, anisotropy });
-  sign.position.set(0, 2.19, 0.085);
-  roadside.add(sign);
-
   return {
     camera: plaza.localToWorld(new THREE.Vector3(-2.2, 2.16, 0.95)),
     focus: display.localToWorld(new THREE.Vector3(0, 1.7, 0)),
     posters,
-    hotspots: [sign, ...posters.map(({ mesh }) => mesh)],
+    hotspots: posters.map(({ mesh }) => mesh),
   };
 }

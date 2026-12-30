@@ -11,7 +11,7 @@ import { ResearchExhibit } from "./research-exhibit";
 import { researchPublications, type ResearchPublication } from "./research-publications";
 import { nycSolarElevation } from "./nyc-daylight";
 import { SlamStation } from "./slam-station";
-import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackSectionLabel, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { circuitStopIds, circuitStops, isApproachingStop, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackSectionLabel, type CircuitExhibitId, type CircuitStopId } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
 import { VexExhibit } from "./vex-exhibit";
 import { VexReplay } from "./vex-replay";
@@ -34,7 +34,7 @@ const approachTitles = {
     description: "I played competitively from ages 5 to 13. Chess taught me to think several moves ahead, and I later wrote my own C++ engine.",
   },
   research: {
-    title: circuitStops.research.label,
+    title: "Research · Technology Ethics",
     description: "I studied safety and inclusion in immersive workplaces and data ethics in self-driving cars.",
   },
   math: {
@@ -85,7 +85,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const [chessExhibitOpen, setChessExhibitOpen] = useState(false);
   const [replayingVex, setReplayingVex] = useState(false);
 
-  const currentStop = openStop ?? circuitStopIds.find((id) => isNearStop(distance, id)) ?? null;
+  const currentStop = openStop ?? circuitStopIds.find((id) => isApproachingStop(distance, id)) ?? null;
   const approachStop = !openStop && (!pendingStop || pendingStop === currentStop) ? currentStop : null;
   const starting = !currentStop && distance < circuitStops.cmr.stop;
   const ending = distance >= TRACK_LENGTH - 0.5;
@@ -312,8 +312,8 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
     onAction = () => visitStop("cmr");
   } else if (currentStop && view === "ready") {
     actionLabel = {
-      cmr: "Open garage",
-      vex: "Visit field",
+      cmr: "Visit CMR garage",
+      vex: "Visit VEX field",
       chess: "Visit chess plaza",
       research: "Visit research stop",
       math: "Visit math stop",
