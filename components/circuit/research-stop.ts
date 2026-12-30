@@ -51,24 +51,110 @@ function buildPullOff(scene: THREE.Scene, bay: number) {
   });
 }
 
+function buildWalkway(plaza: THREE.Group, steel: THREE.Material) {
+  const pavers = [paint(0xaaa291), paint(0xb2a996), paint(0xa29c8c)];
+  const joints = paint(0x535754);
+  const step = 0.78;
+
+  // The entrance starts on the shoulder and widens into a shared viewing area.
+  box(plaza, joints, [5.46, 0.024, 2.34], [-0.93, 0.005, 1.17]);
+  box(plaza, joints, [1.56, 0.024, 7.02], [2.58, 0.005, 0.39]);
+  for (let column = 0; column < 9; column += 1) {
+    const viewingArea = column >= 7;
+    const firstRow = viewingArea ? -4 : 0;
+    const lastRow = viewingArea ? 4 : 2;
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      box(plaza, pavers[(column + row + 6) % pavers.length], [0.75, 0.025, 0.75], [
+        -3.27 + column * step,
+        0.018,
+        (row + 0.5) * step,
+      ]);
+    }
+  }
+
+  const diffuser = new THREE.MeshBasicMaterial({ color: 0xffd392, toneMapped: false });
+  for (const x of [-2.9, -0.8, 1.1]) {
+    for (const z of [-0.16, 2.5]) {
+      box(plaza, steel, [0.14, 0.29, 0.14], [x, 0.145, z]);
+      box(plaza, diffuser, [0.16, 0.065, 0.16], [x, 0.3, z]);
+      box(plaza, steel, [0.19, 0.035, 0.19], [x, 0.35, z]);
+    }
+  }
+
+  for (const x of [-2.9, 1.1]) {
+    const light = new THREE.PointLight(0xffcb8b, 0.75, 2.4);
+    light.position.set(x, 0.3, 0.17);
+    plaza.add(light);
+  }
+}
+
 function buildHeadset(table: THREE.Group) {
-  const shell = paint(0xe0ded1);
-  const visor = paint(0x253039, 0.35);
+  const shell = paint(0xe8e4d9, 0.38);
+  const padding = paint(0x30343a);
+  const visor = paint(0x222b33, 0.26);
+  const sensorRim = paint(0x606b71, 0.48);
+  const lens = paint(0x1d3c4e, 0.18);
   const mount = new THREE.Group();
-  mount.position.set(0, 0.88, 0.03);
-  mount.rotation.y = -0.24;
+  mount.position.set(0, 0.91, -0.01);
+  mount.rotation.y = -0.46;
   table.add(mount);
 
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.039, 8, 28), visor);
-  strap.rotation.x = Math.PI / 2;
-  strap.scale.set(1.17, 0.9, 1);
+  const headband = new THREE.TorusGeometry(0.225, 0.035, 8, 32);
+  headband.rotateX(Math.PI / 2).scale(1.23, 0.62, 1.05);
+  const strap = new THREE.Mesh(headband, padding);
+  strap.position.set(0, 0.015, -0.035);
   mount.add(strap);
-  box(mount, shell, [0.61, 0.24, 0.26], [0, 0.02, 0.15]);
-  box(mount, visor, [0.56, 0.17, 0.05], [0, 0.02, 0.29]);
-  for (const x of [-0.2, 0.2]) {
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), paint(0x80b9be, 0.3));
-    lens.position.set(x, 0.02, 0.32);
-    mount.add(lens);
+
+  const strapCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.05, -0.25),
+    new THREE.Vector3(0, 0.2, -0.14),
+    new THREE.Vector3(0, 0.21, 0.045),
+    new THREE.Vector3(0, 0.12, 0.16),
+  ]);
+  const topStrap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 16, 0.022, 6), padding);
+  topStrap.scale.x = 1.5;
+  mount.add(topStrap);
+
+  for (const [material, width, height, depth, bevel, corner, z] of [
+    [padding, 0.59, 0.235, 0.09, 0.022, 0.052, 0.075],
+    [shell, 0.66, 0.275, 0.225, 0.038, 0.061, 0.181],
+    [visor, 0.583, 0.203, 0.064, 0.016, 0.054, 0.285],
+  ] as const) {
+    const x = width / 2 - bevel;
+    const y = height / 2 - bevel;
+    const outline = new THREE.Shape();
+    outline.moveTo(-x + corner, y);
+    outline.lineTo(x - corner, y);
+    outline.quadraticCurveTo(x, y, x, y - corner);
+    outline.lineTo(x, -y + corner);
+    outline.quadraticCurveTo(x, -y, x - corner, -y);
+    outline.lineTo(-x + corner, -y);
+    outline.quadraticCurveTo(-x, -y, -x, -y + corner);
+    outline.lineTo(-x, y - corner);
+    outline.quadraticCurveTo(-x, y, -x + corner, y);
+    const coreDepth = depth - 2 * bevel;
+    const geometry = new THREE.ExtrudeGeometry(outline, {
+      curveSegments: 8,
+      depth: coreDepth,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      bevelSegments: 5,
+    });
+    const piece = new THREE.Mesh(geometry, material);
+    piece.position.z = z - coreDepth / 2;
+    mount.add(piece);
+  }
+
+  const sensorHousing = new THREE.SphereGeometry(0.026, 12, 8).scale(1, 1, 0.28);
+  const sensorLens = new THREE.SphereGeometry(0.017, 12, 8).scale(1, 1, 0.32);
+  for (const side of [-1, 1]) {
+    for (const [x, y] of [[0.197, 0.034], [0.145, -0.042]]) {
+      const housing = new THREE.Mesh(sensorHousing, sensorRim);
+      housing.position.set(side * x, y, 0.316);
+      const glass = new THREE.Mesh(sensorLens, lens);
+      glass.position.set(side * x, y, 0.322);
+      mount.add(housing, glass);
+    }
   }
 }
 
@@ -126,6 +212,8 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
   const steel = paint(0x25333b);
   const wood = paint(0xa8895f);
   const concrete = paint(0x93978d);
+
+  buildWalkway(plaza, steel);
 
   const display = new THREE.Group();
   display.position.x = 4.8;

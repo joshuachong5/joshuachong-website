@@ -18,35 +18,41 @@ export function ResearchExhibit({ paper, dialogRef }: { paper: ResearchPublicati
         </form>
       </header>
       <article className={styles.body}>
-        <div className="text-xs font-semibold uppercase tracking-wider text-[#f2c58a]">{paper.venue}</div>
-        <h3 className="mt-2 text-lg leading-snug font-semibold">{paper.title}</h3>
-        <p className="text-sm">
-          {paper.role}
-          {paper.institution && (
-            <>
-              {" · "}
-              <a className="underline underline-offset-4" href={paper.institution.href}>
-                {paper.institution.name}
-              </a>
-            </>
-          )}
-          <br />
-          {paper.period}
-        </p>
-        <p className="font-semibold">{paper.question.join(" ")}</p>
+        <h3 className="text-lg leading-snug font-semibold">{paper.question.join(" ")}</h3>
+        <p className="mt-2!">{paper.answer}</p>
+        <h4 className="mt-4 text-sm font-semibold text-[#f2c58a]">Key takeaways</h4>
+        <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[#d0ddd4]">
+          {paper.takeaways.map((takeaway) => <li key={takeaway}>{takeaway}</li>)}
+        </ul>
         <p className="text-sm">
           <strong>Data it can collect</strong>
           <br />
           {paper.dataCollected.join(" · ")}
         </p>
-        <p>{paper.summary}</p>
-        <h4 className="mt-4 text-sm font-semibold text-[#f2c58a]">Key takeaways</h4>
-        <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[#d0ddd4]">
-          {paper.takeaways.map((takeaway) => <li key={takeaway}>{takeaway}</li>)}
-        </ul>
-        <a className="mt-3 inline-block font-semibold text-[#f2c58a] underline underline-offset-4" href={paper.href}>
-          {paper.linkLabel} <span aria-hidden="true">↗</span>
-        </a>
+        <div className="mt-5 border-t border-[var(--line)] pt-4">
+          <h4 className="text-sm font-semibold text-[#f2c58a]">My contribution</h4>
+          <p className="text-sm">
+            {paper.role}
+            {paper.institution && (
+              <>
+                {" · "}
+                <a className="underline underline-offset-4" href={paper.institution.href}>
+                  {paper.institution.name}
+                </a>
+              </>
+            )}
+            <br />
+            {paper.period}
+          </p>
+          <p>{paper.summary}</p>
+        </div>
+        <div className="mt-5 border-t border-[var(--line)] pt-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#f2c58a]">{paper.venue}</div>
+          <h4 className="mt-2 font-semibold">{paper.title}</h4>
+          <a className="mt-3 inline-block font-semibold text-[#f2c58a] underline underline-offset-4" href={paper.href}>
+            {paper.linkLabel} <span aria-hidden="true">↗</span>
+          </a>
+        </div>
       </article>
     </dialog>
   );

@@ -378,6 +378,16 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           </div>
         ))}
 
+        {openStop === "research" && (
+          <div className={`${styles.approachTitle} ${styles.researchIntro}`} data-visible="true">
+            <h2>Technology Ethics</h2>
+            <p>
+              As AI and immersive technologies advance, it’s worth asking who can use them safely, what data they collect,
+              and who gets to decide how that data is used. Select either poster to see what I found in my research.
+            </p>
+          </div>
+        )}
+
         <CircuitMap distance={distance} currentStop={currentStop} onVisitStop={visitStop} />
 
         {projectStations.map(({ id, sign }) => {

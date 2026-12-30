@@ -4,6 +4,8 @@ export const researchPublications = [
     shortTitle: "VR and AR workplaces",
     posterTheme: "VR & AR IN THE WORKPLACE",
     question: ["Who can participate,", "and how do we keep", "them safe?"],
+    answer:
+      "Design immersive workplaces for people with different access needs, set rules to protect workers from surveillance, and explain what data employers collect and why.",
     topics: "Accessibility and safety",
     dataCollected: ["Head motion", "Eye gaze", "Room scans"],
     posterAccent: "#77d5c4",
@@ -15,7 +17,7 @@ export const researchPublications = [
     institution: { name: "Metavethics Institute", href: "https://www.metavethics.com/" },
     period: "May 2024 – February 2025",
     summary:
-      "Reviewed 300+ academic papers to identify safety and inclusion risks in immersive workplaces. Coordinated team check-ins to track progress and keep the conference submission on schedule.",
+      "I co-wrote the IHSI 2025 conference paper, reviewed 300+ academic papers to identify safety and inclusion risks in immersive workplaces, and coordinated team check-ins to keep the submission on schedule.",
     takeaways: [
       "Accessibility barriers and biased design can exclude workers, especially people with disabilities.",
       "Persistent tracking can turn into employee surveillance, and prolonged headset use can affect physical and mental well-being.",
@@ -29,6 +31,8 @@ export const researchPublications = [
     shortTitle: "Self-driving car data ethics",
     posterTheme: "DATA ETHICS IN SELF-DRIVING CARS",
     question: ["What does the car know", "about you, and who can", "access it?"],
+    answer:
+      "Self-driving cars can record where you travel and what their cameras see, so operators should tell riders what they collect, who can access it, and what choices riders have.",
     topics: "Privacy, security, and transparency",
     dataCollected: ["Road imagery", "GPS position", "Speed"],
     posterAccent: "#f2bd77",

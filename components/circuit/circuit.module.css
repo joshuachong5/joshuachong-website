@@ -195,6 +195,14 @@
   line-height: 1.45;
 }
 
+.approachTitle.researchIntro {
+  top: clamp(0.8rem, 3vh, 1.8rem);
+}
+
+.researchIntro p {
+  max-width: 39rem;
+}
+
 .summary {
   max-width: 33rem;
   color: #f2f6fa;
@@ -796,6 +804,10 @@
     max-width: 26rem;
     margin-top: 0.42rem;
     font-size: clamp(0.875rem, 2.6vw, 1rem);
+  }
+
+  .approachTitle.researchIntro {
+    max-width: min(32rem, calc(100% - 2 * var(--side) - 5.5rem));
   }
 
   .intro h1 {
