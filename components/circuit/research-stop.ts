@@ -40,7 +40,7 @@ function buildPullOff(scene: THREE.Scene, bay: number) {
 
   const foliage = new THREE.IcosahedronGeometry(1, 1);
   const greens = [paint(0x506651), paint(0x6a7b4b), paint(0x37574a)];
-  edges.slice(5, -4).forEach(({ distance, outer }, index) => {
+  edges.slice(5, -4).filter(({ distance }) => Math.abs(distance - bay) > 6).forEach(({ distance, outer }, index) => {
     const spread = 0.25 + (index % 4) * 0.035;
     const point = trackPoint(distance, outer + 0.45 + (index % 2) * 0.27);
     const shrub = new THREE.Mesh(foliage, greens[index % greens.length]);
@@ -51,24 +51,122 @@ function buildPullOff(scene: THREE.Scene, bay: number) {
   });
 }
 
+function buildResearchPlanter(plaza: THREE.Group) {
+  const planterX = (z: number) => 6.68 - 0.036 * z * z;
+  const soilTop = 0.41;
+  for (const { material, width, base, height } of [
+    { material: paint(0x777b76), width: 1.22, base: -0.09, height: 0.47 },
+    { material: paint(0xa09c8d), width: 1.34, base: 0.38, height: 0.08 },
+    { material: paint(0x424039), width: 1.07, base: 0.4, height: soilTop - 0.4 },
+  ]) {
+    const edge = Array.from({ length: 25 }, (_, index) => -6 + index / 2);
+    const footprint = new THREE.Shape([
+      ...edge.map((z) => new THREE.Vector2(planterX(z) - width / 2, -z)),
+      ...edge.reverse().map((z) => new THREE.Vector2(planterX(z) + width / 2, -z)),
+    ]);
+
+    // The coping sits slightly above the recessed soil.
+    if (base === 0.38) {
+      const opening = Array.from({ length: 23 }, (_, index) => -5.5 + index / 2);
+      footprint.holes.push(new THREE.Path([
+        ...opening.map((z) => new THREE.Vector2(planterX(z) - 0.53, -z)),
+        ...opening.reverse().map((z) => new THREE.Vector2(planterX(z) + 0.53, -z)),
+      ]));
+    }
+    const geometry = new THREE.ExtrudeGeometry(footprint, { depth: height, bevelEnabled: false });
+    const layer = new THREE.Mesh(geometry, material);
+    layer.rotation.x = -Math.PI / 2;
+    layer.position.y = base;
+    plaza.add(layer);
+  }
+
+  const foliage = new THREE.IcosahedronGeometry(1, 1);
+  const shrubColors = [paint(0x52684d), paint(0x657753), paint(0x425e50)];
+  const grassBlades = [];
+  for (let blade = 0; blade < 11; blade += 1) {
+    const angle = blade * 2.4;
+    const x = Math.cos(angle);
+    const z = Math.sin(angle);
+    const height = 0.4 + (blade % 4) * 0.055;
+    grassBlades.push(
+      x * 0.035 - z * 0.022, 0, z * 0.035 + x * 0.022,
+      x * 0.035 + z * 0.022, 0, z * 0.035 - x * 0.022,
+      x * 0.15, height * 0.77, z * 0.15,
+      x * 0.035 + z * 0.022, 0, z * 0.035 - x * 0.022,
+      x * 0.18, height, z * 0.18,
+      x * 0.15, height * 0.77, z * 0.15,
+    );
+  }
+  const grassGeometry = new THREE.BufferGeometry();
+  grassGeometry.setAttribute("position", new THREE.Float32BufferAttribute(grassBlades, 3));
+  grassGeometry.computeVertexNormals();
+  const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x89945b, roughness: 0.93, side: THREE.DoubleSide });
+
+  for (let index = 0; index < 12; index += 1) {
+    const z = -5.25 + index * 0.92;
+    const shrub = new THREE.Mesh(foliage, shrubColors[index % shrubColors.length]);
+    shrub.position.set(planterX(z) - 0.12, soilTop + 0.13, z);
+    shrub.scale.set(0.28, 0.22 + (index % 3) * 0.055, 0.36);
+    shrub.rotation.y = index * 1.37;
+    plaza.add(shrub);
+
+    const grass = new THREE.Mesh(grassGeometry, grassMaterial);
+    grass.position.set(planterX(z + 0.38) + 0.19, soilTop, z + 0.38);
+    grass.rotation.y = index * 1.4;
+    grass.scale.setScalar(0.8 + (index % 4) * 0.11);
+    plaza.add(grass);
+  }
+
+  const tree = new THREE.Group();
+  const treeZ = -4.85;
+  tree.position.set(planterX(treeZ) + 0.08, soilTop, treeZ);
+  plaza.add(tree);
+  const bark = paint(0x6e5846);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.092, 1.26, 8), bark);
+  trunk.position.y = 0.63;
+  trunk.rotation.z = -0.07;
+  tree.add(trunk);
+  for (const [x, y, z, spread] of [
+    [0.02, 1.48, 0, 0.44],
+    [-0.23, 1.3, 0.2, 0.35],
+    [0.24, 1.35, 0.19, 0.34],
+    [0.15, 1.57, -0.32, 0.37],
+    [-0.15, 1.7, -0.04, 0.35],
+  ]) {
+    const canopy = new THREE.Mesh(foliage, shrubColors[Math.round(y * 10) % shrubColors.length]);
+    canopy.position.set(x, y, z);
+    canopy.scale.set(spread, spread * 0.77, spread);
+    tree.add(canopy);
+  }
+}
+
 function buildWalkway(plaza: THREE.Group, steel: THREE.Material) {
   const pavers = [paint(0xaaa291), paint(0xb2a996), paint(0xa29c8c)];
+  const entrancePaver = paint(0x5c625e);
   const joints = paint(0x535754);
   const step = 0.78;
+  const startX = -3.66;
 
-  // The entrance starts on the shoulder and widens into a shared viewing area.
-  box(plaza, joints, [5.46, 0.024, 2.34], [-0.93, 0.005, 1.17]);
-  box(plaza, joints, [1.56, 0.024, 7.02], [2.58, 0.005, 0.39]);
-  for (let column = 0; column < 9; column += 1) {
-    const viewingArea = column >= 7;
-    const firstRow = viewingArea ? -4 : 0;
-    const lastRow = viewingArea ? 4 : 2;
-    for (let row = firstRow; row <= lastRow; row += 1) {
-      box(plaza, pavers[(column + row + 6) % pavers.length], [0.75, 0.025, 0.75], [
-        -3.27 + column * step,
-        0.018,
-        (row + 0.5) * step,
-      ]);
+  // Keep the entrance narrow, then widen the paving around the bench and displays.
+  for (const { firstColumn, endColumn, firstRow, endRow } of [
+    { firstColumn: 0, endColumn: 4, firstRow: 0, endRow: 3 },
+    { firstColumn: 4, endColumn: 7, firstRow: -7, endRow: 3 },
+    { firstColumn: 7, endColumn: 9, firstRow: -7, endRow: 5 },
+  ]) {
+    box(plaza, joints, [(endColumn - firstColumn) * step, 0.024, (endRow - firstRow) * step], [
+      startX + (firstColumn + endColumn) * step / 2,
+      0.005,
+      (firstRow + endRow) * step / 2,
+    ]);
+    for (let column = firstColumn; column < endColumn; column += 1) {
+      for (let row = firstRow; row < endRow; row += 1) {
+        const material = column === 0 ? entrancePaver : pavers[(column + row + 6) % pavers.length];
+        box(plaza, material, [0.75, 0.025, 0.75], [
+          startX + (column + 0.5) * step,
+          0.018,
+          (row + 0.5) * step,
+        ]);
+      }
     }
   }
 
@@ -214,6 +312,7 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
   const concrete = paint(0x93978d);
 
   buildWalkway(plaza, steel);
+  buildResearchPlanter(plaza);
 
   const display = new THREE.Group();
   display.position.x = 4.8;
@@ -282,12 +381,14 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
   });
 
   const bench = new THREE.Group();
-  bench.position.set(2.3, 0, -4.5);
-  bench.rotation.y = -0.3;
+  bench.position.set(2.6, 0.031, -3.5);
+  bench.rotation.y = Math.atan2(display.position.x - bench.position.x, display.position.z - bench.position.z);
   plaza.add(bench);
   box(bench, wood, [2.02, 0.085, 0.48], [0, 0.48, 0]);
+  box(bench, wood, [2.02, 0.23, 0.078], [0, 0.81, -0.235]).rotation.x = -0.13;
   for (const x of [-0.72, 0.72]) {
     box(bench, steel, [0.12, 0.44, 0.37], [x, 0.22, 0]);
+    box(bench, steel, [0.07, 0.41, 0.075], [x, 0.66, -0.2]).rotation.x = -0.13;
   }
 
   return {
