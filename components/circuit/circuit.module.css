@@ -417,13 +417,16 @@
 }
 
 .chessBoard,
-.mathSculpture {
+.mathSculpture,
+.researchPoster {
   border-radius: 0.2rem;
   cursor: pointer;
 }
 
 .chessBoard[hidden],
 .mathSculpture[hidden],
+.researchPoster[hidden],
+.run:not([data-open-stop="research"]) .researchPoster,
 .run:not([data-open-stop="chess"]) .chessBoard,
 .run:not([data-open-stop="math"]) .mathSculpture {
   display: none;
@@ -451,7 +454,13 @@
   padding-block: 0.2rem;
 }
 
+.researchPoster:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0.7rem #f6c98588;
+}
+
 .chessBoard:hover,
+.researchPoster:hover,
+.run .researchPoster:focus-visible,
 .run .chessBoard:focus-visible,
 .run .mathSculpture:focus-visible {
   outline: 2px solid #f6c985;
@@ -802,7 +811,7 @@
     bottom: 5.05rem;
   }
 
-  .run[data-open-stop="math"] .map {
+  .run:is([data-open-stop="math"], [data-open-stop="research"]) .map {
     top: 1.15rem;
     bottom: auto;
   }
@@ -820,7 +829,7 @@
     bottom: calc(100% + 0.45rem);
   }
 
-  .run[data-open-stop="math"] .mapStops {
+  .run:is([data-open-stop="math"], [data-open-stop="research"]) .mapStops {
     top: calc(100% + 0.45rem);
     bottom: auto;
   }

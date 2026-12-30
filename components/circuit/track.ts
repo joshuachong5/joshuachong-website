@@ -1,3 +1,5 @@
+import type { ResearchPublication } from "./research-publications";
+
 const TURN_ONE_ANGLE = 1.12;
 const TURN_TWO_ANGLE = 0.26 - TURN_ONE_ANGLE;
 
@@ -50,6 +52,7 @@ export const circuitStops = {
   cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24 },
   vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80 },
   chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139 },
+  research: { label: "Research", shortName: "the research stop", interior: "Select a poster", bay: TURN_TWO_START + 23, stop: TURN_TWO_START + 12 },
   math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: BACK_STRAIGHT_START + 58, stop: BACK_STRAIGHT_START + 34 },
 };
 
@@ -63,7 +66,7 @@ export const projectStations = [
   { id: "technical-leadership", sign: ["Technical", "Leadership"] },
 ] as const;
 
-export type CircuitExhibitId = (typeof projectStations)[number]["id"] | "chess-board" | "math-sculpture";
+export type CircuitExhibitId = (typeof projectStations)[number]["id"] | "chess-board" | "math-sculpture" | ResearchPublication["id"];
 
 export const leadershipColumns = [
   { id: "plan", label: "Plan", card: ["Owners", "and scope"], accent: "#edc889" },

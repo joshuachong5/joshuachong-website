@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { buildChessPlaza } from "./chess-plaza";
 import { buildManhattanSkyline } from "./manhattan-skyline";
 import { buildMathPavilion } from "./math-pavilion";
+import { buildResearchStop } from "./research-stop";
 import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
 import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
 import { buildVexRobot } from "./vex-robot";
@@ -1498,6 +1499,7 @@ export function createCircuitScene(
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
   const chess = buildChessPlaza(scene, signAnisotropy);
+  const research = buildResearchStop(scene, signAnisotropy);
   const math = buildMathPavilion(scene, signAnisotropy);
   const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
@@ -1513,6 +1515,7 @@ export function createCircuitScene(
   let panelsProjected = false;
   let chessBoardProjected = false;
   let mathSculptureProjected = false;
+  let researchPostersProjected = false;
   let vexExhibitProjected = false;
   let replayActive = false;
   let replayExit = 0;
@@ -1550,11 +1553,12 @@ export function createCircuitScene(
       lookAt.lerp(chess.focus, turn);
       const plazaFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.51 / camera.aspect)));
       fov = THREE.MathUtils.lerp(trackFov, plazaFov, approach);
-    } else if (destinationProgress > 0 && destination === "math") {
+    } else if (destinationProgress > 0 && (destination === "math" || destination === "research")) {
       turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
       const approach = THREE.MathUtils.smootherstep(destinationProgress, 0.23, 1);
-      camera.position.lerp(math.camera, approach);
-      lookAt.lerp(math.focus, turn);
+      const exhibit = destination === "research" ? research : math;
+      camera.position.lerp(exhibit.camera, approach);
+      lookAt.lerp(exhibit.focus, turn);
       const pavilionFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.49 / camera.aspect)));
       fov = THREE.MathUtils.lerp(trackFov, pavilionFov, approach);
     } else if (destinationProgress > 0) {
@@ -1600,8 +1604,9 @@ export function createCircuitScene(
     const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
     const chessSettled = destinationProgress === 1 && insideDestination && destination === "chess";
     const mathSettled = destinationProgress === 1 && insideDestination && destination === "math";
+    const researchSettled = destinationProgress === 1 && insideDestination && destination === "research";
     const vexSettled = destinationProgress === 1 && insideDestination && destination === "vex" && !replayActive && replayExit === 0;
-    if (garageSettled || chessSettled || mathSettled || vexSettled) {
+    if (garageSettled || chessSettled || mathSettled || researchSettled || vexSettled) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
     }
@@ -1622,6 +1627,12 @@ export function createCircuitScene(
       onPanelProjection("math-sculpture", mathSettled ? projectPanel(math.hitArea, camera, viewport) : null);
     }
     mathSculptureProjected = mathSettled;
+    if (researchSettled || researchPostersProjected) {
+      for (const { id, mesh } of research.posters) {
+        onPanelProjection(id, researchSettled ? projectPanel(mesh, camera, viewport) : null);
+      }
+    }
+    researchPostersProjected = researchSettled;
     if (vexSettled) {
       const { exhibitPlane, exhibitBottom } = competition;
       const halfHeight = exhibitPlane.geometry.parameters.height / 2;
@@ -1782,6 +1793,7 @@ export function createCircuitScene(
       if (hits(clientX, clientY, garage.hotspots)) return "cmr";
       if (hits(clientX, clientY, competition.hotspots)) return "vex";
       if (hits(clientX, clientY, chess.hotspots)) return "chess";
+      if (hits(clientX, clientY, research.hotspots)) return "research";
       if (hits(clientX, clientY, math.hotspots)) return "math";
       return null;
     },

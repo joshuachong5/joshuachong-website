@@ -130,8 +130,8 @@ export function CircuitMap({ distance, currentStop, onVisitStop }: MapProps) {
               type="button"
               aria-current={currentStop === id ? "location" : undefined}
               onClick={() => {
-                onVisitStop(id);
                 closeMap();
+                onVisitStop(id);
               }}
             >
               <span>{circuitStops[id].label}</span>

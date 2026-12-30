@@ -7,6 +7,8 @@ import { ChessExhibit } from "./chess-exhibit";
 import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
 import { MathExhibit } from "./math-exhibit";
+import { ResearchExhibit } from "./research-exhibit";
+import { researchPublications, type ResearchPublication } from "./research-publications";
 import { nycSolarElevation } from "./nyc-daylight";
 import { SlamStation } from "./slam-station";
 import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackSectionLabel, type CircuitExhibitId, type CircuitStopId } from "./track";
@@ -30,6 +32,10 @@ const approachTitles = {
   chess: {
     title: circuitStops.chess.label,
     description: "I played competitively from ages 5 to 13. Chess taught me to think several moves ahead, and I later wrote my own C++ engine.",
+  },
+  research: {
+    title: circuitStops.research.label,
+    description: "I studied safety and inclusion in immersive workplaces and data ethics in self-driving cars.",
   },
   math: {
     title: circuitStops.math.label,
@@ -61,6 +67,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const leadershipDialog = useRef<HTMLDialogElement>(null);
   const robotDialog = useRef<HTMLDialogElement>(null);
   const chessDialog = useRef<HTMLDialogElement>(null);
+  const researchDialogs = useRef<Partial<Record<ResearchPublication["id"], HTMLDialogElement | null>>>({});
   const mathDialog = useRef<HTMLDialogElement>(null);
   const vexExhibitAction = useRef<HTMLButtonElement>(null);
   const stationPanels = useRef<Partial<Record<CircuitExhibitId, HTMLElement | null>>>({});
@@ -308,6 +315,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       cmr: "Open garage",
       vex: "Visit field",
       chess: "Visit chess plaza",
+      research: "Visit research stop",
       math: "Visit math stop",
     }[currentStop];
     onAction = () => visitStop(currentStop);
@@ -441,6 +449,20 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <span aria-hidden="true">View details ↗</span>
         </button>
 
+        {researchPublications.map(({ id, shortTitle }) => (
+          <button
+            key={id}
+            ref={(element) => { stationPanels.current[id] = element; }}
+            type="button"
+            className={`${styles.stationPanel} ${styles.researchPoster}`}
+            hidden
+            aria-label={`Read paper: ${shortTitle}`}
+            aria-haspopup="dialog"
+            aria-controls={`${id}-exhibit`}
+            onClick={() => researchDialogs.current[id]?.showModal()}
+          />
+        ))}
+
         {openStop === "cmr" && (
           <ul className="sr-only" aria-label="Garage project stations">
             {projectStations.map((station) => <li key={station.id}>{station.sign.join(" ")}</li>)}
@@ -482,6 +504,18 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <div className={styles.actions}>
             {view === "unavailable" && <p className={styles.viewStatus} role="status">3D view unavailable. Explore with the map.</p>}
             {pendingStop && <p className={styles.viewStatus} role="status">Driving to {circuitStops[pendingStop].shortName}</p>}
+            {view === "unavailable" && currentStop === "research" && researchPublications.map(({ id, shortTitle }) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.action}
+                aria-haspopup="dialog"
+                aria-controls={`${id}-exhibit`}
+                onClick={() => researchDialogs.current[id]?.showModal()}
+              >
+                {shortTitle} <span aria-hidden="true">↗</span>
+              </button>
+            ))}
             {currentStop === "math" && view === "unavailable" && (
               <button
                 type="button"
@@ -507,6 +541,13 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       <LeadershipStation dialogRef={leadershipDialog} />
       <VexExhibit dialogRef={robotDialog} open={robotExhibitOpen} onClose={() => setRobotExhibitOpen(false)} onReplay={startVexReplay} />
       <ChessExhibit dialogRef={chessDialog} active={chessExhibitOpen} onClose={() => setChessExhibitOpen(false)} />
+      {researchPublications.map((paper) => (
+        <ResearchExhibit
+          key={paper.id}
+          paper={paper}
+          dialogRef={(element) => { researchDialogs.current[paper.id] = element; }}
+        />
+      ))}
       <MathExhibit dialogRef={mathDialog} />
     </main>
   );
