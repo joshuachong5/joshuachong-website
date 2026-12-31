@@ -2,6 +2,15 @@ import * as THREE from "three";
 import { box, paint } from "./scene-primitives";
 import { circuitStops, trackPoint } from "./track";
 
+// Four corners and the central diamond fit together to make a square.
+const puzzlePieces = [
+  { outline: [[0, 1], [1, 0], [0, -1], [-1, 0]], color: 0xbab5a0 },
+  { outline: [[-1, 1], [0, 1], [-1, 0]], color: 0x4b8c80 },
+  { outline: [[-1, -1], [-1, 0], [0, -1]], color: 0x976047 },
+  { outline: [[1, -1], [0, -1], [1, 0]], color: 0x56766e },
+  { outline: [[1, 1], [0, 1], [1, 0]], color: 0xc59253, offset: [0.46, 0.31], angle: -0.13 },
+];
+
 function buildPavilionForecourt(pavilion: THREE.Group) {
   const asphalt = paint(0x686d6b);
   const stone = paint(0x8e8e79);
@@ -11,14 +20,24 @@ function buildPavilionForecourt(pavilion: THREE.Group) {
   box(pavilion, asphalt, [2.5, 0.08, 2.36], [-1.65, -0.04, 2.36]);
   for (let row = 0; row < 10; row += 1) {
     const z = (row - 4.5) * 1.18;
-    for (let column = 0; column < 3; column += 1) {
+    const firstColumn = row === 6 || row === 7 ? -2 : 0;
+    for (let column = firstColumn; column < 4; column += 1) {
       const material = column === 0 ? stone : pavers[(row + column * 2) % pavers.length];
       box(pavilion, material, [1.23, 0.02, 1.16], [0.225 + column * 1.25, 0.006, z]);
     }
-    if (row === 6 || row === 7) {
-      for (const x of [-2.275, -1.025]) {
-        box(pavilion, pavers[row - 6], [1.23, 0.02, 1.16], [x, 0.006, z]);
-      }
+  }
+
+  const wallStone = paint(0x777e7c);
+  const wallCap = paint(0xa7aca7);
+  for (const { x, z, length, height } of [
+    { x: 3.45, z: -5.46, length: 4.8, height: 0.6 },
+    { x: 4.95, z: 4.67, length: 2.75, height: 0.44 },
+  ]) {
+    const blockLength = length / 3;
+    for (const block of [-1, 0, 1]) {
+      const center = x + block * blockLength;
+      box(pavilion, wallStone, [blockLength - 0.025, height, 0.42], [center, height / 2, z]);
+      box(pavilion, wallCap, [blockLength - 0.012, 0.075, 0.49], [center, height + 0.0375, z]);
     }
   }
 
@@ -50,25 +69,8 @@ function buildPavilionForecourt(pavilion: THREE.Group) {
   }
 }
 
-function buildPuzzleSculpture(display: THREE.Group) {
-  const stone = paint(0x777c77);
-  const capstone = paint(0xa6a594);
-  const mount = paint(0x34423e);
-  box(display, stone, [3.62, 0.58, 1.12], [0.15, 0.29, 0]);
-  box(display, capstone, [3.72, 0.1, 1.2], [0.15, 0.63, 0]);
-  box(display, mount, [0.24, 1.9, 0.17], [0, 1.61, -0.19]);
-  box(display, mount, [0.85, 0.07, 0.17], [0.35, 2.55, -0.16]).rotation.z = 0.35;
-
-  // Four corners and the central diamond fit together to make a square.
-  const pieces = [
-    { outline: [[0, 1], [1, 0], [0, -1], [-1, 0]], color: 0xbab5a0 },
-    { outline: [[-1, 1], [0, 1], [-1, 0]], color: 0x4b8c80 },
-    { outline: [[-1, -1], [-1, 0], [0, -1]], color: 0x976047 },
-    { outline: [[1, -1], [0, -1], [1, 0]], color: 0x56766e },
-    { outline: [[1, 1], [0, 1], [1, 0]], color: 0xc59253, offset: [0.46, 0.31], angle: -0.13 },
-  ];
-
-  for (const { outline, color, offset = [0, 0], angle = 0 } of pieces) {
+function buildPuzzlePieces(parent: THREE.Group, showDisplacedCorner: boolean) {
+  for (const { outline, color, offset = [0, 0], angle = 0 } of puzzlePieces) {
     const center = new THREE.Vector2();
     for (const [x, y] of outline) center.add(new THREE.Vector2(x, y));
     center.divideScalar(outline.length);
@@ -82,14 +84,50 @@ function buildPuzzleSculpture(display: THREE.Group) {
     });
     const material = new THREE.MeshStandardMaterial({ color, roughness: 0.39, metalness: 0.28 });
     const piece = new THREE.Mesh(geometry, material);
-    piece.position.set(center.x + offset[0], 1.64 + center.y + offset[1], -0.07);
-    piece.rotation.z = angle;
-    display.add(piece);
+    piece.position.set(center.x, center.y, 0);
+    if (showDisplacedCorner) {
+      piece.position.x += offset[0];
+      piece.position.y += offset[1];
+      piece.rotation.z = angle;
+    }
+    parent.add(piece);
   }
+}
 
-  const fill = new THREE.PointLight(0xffddaa, 12, 5.5);
-  fill.position.set(-1.1, 2.5, 2.15);
-  display.add(fill);
+function buildPuzzleSculpture(display: THREE.Group) {
+  const stone = paint(0x777c77);
+  const capstone = paint(0xa6a594);
+  const mount = paint(0x34423e);
+  box(display, stone, [3.62, 0.58, 1.12], [0.15, 0.29, 0]);
+  box(display, capstone, [3.72, 0.1, 1.2], [0.15, 0.63, 0]);
+  box(display, mount, [0.24, 1.9, 0.17], [0, 1.61, -0.19]);
+  box(display, mount, [0.85, 0.07, 0.17], [0.35, 2.55, -0.16]).rotation.z = 0.35;
+
+  const sculpture = new THREE.Group();
+  sculpture.position.set(0, 1.64, -0.07);
+  display.add(sculpture);
+  buildPuzzlePieces(sculpture, true);
+
+  const fixture = new THREE.Group();
+  fixture.position.set(-1.45, 0.22, 2.44);
+  const spotlight = new THREE.SpotLight(0xf5f6fa, 56, 7, 0.53, 0.56);
+  spotlight.target.position.set(0.18, 1.72, 0);
+  fixture.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    spotlight.target.position.clone().sub(fixture.position).normalize(),
+  );
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.086, 0.19, 12), mount);
+  fixture.add(housing);
+  const lens = new THREE.Mesh(
+    new THREE.CircleGeometry(0.089, 12),
+    new THREE.MeshBasicMaterial({ color: 0xe4e8ea }),
+  );
+  lens.rotation.x = -Math.PI / 2;
+  lens.position.y = 0.096;
+  fixture.add(lens);
+  box(display, mount, [0.25, 0.17, 0.24], [fixture.position.x, 0.101, fixture.position.z]);
+  spotlight.position.copy(fixture.position);
+  display.add(fixture, spotlight, spotlight.target);
 
   const hitArea = new THREE.Mesh(new THREE.PlaneGeometry(3.52, 3.13));
   hitArea.position.set(0.15, 1.75, 0.58);
@@ -121,17 +159,28 @@ export function buildMathPavilion(scene: THREE.Scene) {
   const hitArea = buildPuzzleSculpture(display);
 
   const bench = new THREE.Group();
-  bench.position.set(5.1, 0, -4.0);
+  bench.position.set(3.35, 0.016, -3.92);
+  bench.rotation.y = Math.atan2(display.position.x - bench.position.x, display.position.z - bench.position.z);
   pavilion.add(bench);
-  box(bench, wood, [0.78, 0.12, 2.32], [0, 0.49, 0]);
-  for (const z of [-0.9, 0.9]) {
-    box(bench, steel, [0.59, 0.43, 0.14], [0, 0.215, z]);
+  box(bench, wood, [2.32, 0.12, 0.68], [0, 0.49, 0]);
+  box(bench, wood, [2.32, 0.22, 0.07], [0, 0.79, -0.31]).rotation.x = -0.1;
+  for (const x of [-0.9, 0.9]) {
+    box(bench, steel, [0.14, 0.43, 0.54], [x, 0.215, 0]);
+    box(bench, steel, [0.055, 0.4, 0.06], [x, 0.63, -0.27]);
   }
 
+  const table = new THREE.Group();
+  table.position.set(-1.78, 0, 0.04);
+  bench.add(table);
+  box(table, wood, [1.1, 0.075, 0.78], [0, 0.56, 0]);
+  box(table, steel, [0.065, 0.48, 0.065], [0, 0.28, 0]);
+  box(table, steel, [0.72, 0.055, 0.52], [0, 0.028, 0]);
+
   const notebook = new THREE.Group();
-  notebook.position.set(0, 0.55, -0.25);
-  notebook.rotation.y = -0.21;
-  bench.add(notebook);
+  notebook.position.set(-0.23, 0.598, -0.045);
+  notebook.rotation.y = -0.12;
+  notebook.scale.setScalar(0.86);
+  table.add(notebook);
   const paper = paint(0xf3e6c8);
   const ink = paint(0x798378);
   box(notebook, steel, [0.63, 0.026, 0.44], [0, 0.014, 0]);
@@ -142,8 +191,17 @@ export function buildMathPavilion(scene: THREE.Scene) {
       box(page, ink, [0.23, 0.001, 0.003], [0, 0.017, z]);
     }
   }
-  const pencil = box(notebook, wood, [0.022, 0.022, 0.32], [0.39, 0.02, 0.02]);
-  pencil.rotation.y = -0.29;
+  const pencil = box(table, paint(0xd9a250), [0.025, 0.025, 0.32], [-0.23, 0.61, 0.24]);
+  pencil.rotation.y = 1.45;
+
+  box(table, steel, [0.42, 0.032, 0.28], [0.27, 0.614, 0]);
+  const studyModel = new THREE.Group();
+  studyModel.position.set(0.27, 0.758, -0.01);
+  studyModel.rotation.x = -0.73;
+  studyModel.scale.setScalar(0.17);
+  table.add(studyModel);
+  box(studyModel, steel, [2.08, 2.08, 0.12], [0, 0, -0.06]);
+  buildPuzzlePieces(studyModel, false);
 
   return {
     camera: pavilion.localToWorld(new THREE.Vector3(-1.2, 2.32, 4.65)),

@@ -147,7 +147,7 @@ function buildWalkway(plaza: THREE.Group, steel: THREE.Material) {
   const step = 0.78;
   const startX = -3.66;
 
-  // Keep the entrance narrow, then widen the paving around the bench and displays.
+  // Keep the entrance narrow, then widen the paving around the displays.
   for (const { firstColumn, endColumn, firstRow, endRow } of [
     { firstColumn: 0, endColumn: 4, firstRow: 0, endRow: 3 },
     { firstColumn: 4, endColumn: 7, firstRow: -7, endRow: 3 },
@@ -379,17 +379,6 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
 
     return { id: paper.id, mesh: poster };
   });
-
-  const bench = new THREE.Group();
-  bench.position.set(2.6, 0.031, -3.5);
-  bench.rotation.y = Math.atan2(display.position.x - bench.position.x, display.position.z - bench.position.z);
-  plaza.add(bench);
-  box(bench, wood, [2.02, 0.085, 0.48], [0, 0.48, 0]);
-  box(bench, wood, [2.02, 0.23, 0.078], [0, 0.81, -0.235]).rotation.x = -0.13;
-  for (const x of [-0.72, 0.72]) {
-    box(bench, steel, [0.12, 0.44, 0.37], [x, 0.22, 0]);
-    box(bench, steel, [0.07, 0.41, 0.075], [x, 0.66, -0.2]).rotation.x = -0.13;
-  }
 
   return {
     camera: plaza.localToWorld(new THREE.Vector3(-2.2, 2.16, 0.95)),

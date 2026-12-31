@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { mathAccomplishments, mathMAddicts } from "@/data/site";
+import { mathMAddicts } from "@/data/site";
 import styles from "./math-exhibit.module.css";
 
 export function MathExhibit({ dialogRef }: { dialogRef: RefObject<HTMLDialogElement | null> }) {
@@ -18,13 +18,14 @@ export function MathExhibit({ dialogRef }: { dialogRef: RefObject<HTMLDialogElem
         </form>
       </header>
       <div className={styles.body}>
-        <ul className={styles.accomplishments} aria-label="Competition highlights">
-          {mathAccomplishments.map((item) => <li key={item}>{item}</li>)}
-        </ul>
-        <section className={styles.program} aria-labelledby="math-program-title">
-          <h3 id="math-program-title"><a href={mathMAddicts.href}>{mathMAddicts.name}</a></h3>
-          <p>{mathMAddicts.summary}</p>
-        </section>
+        <p>
+          I qualified for the American Invitational Mathematics Examination three times.
+          I practiced with the New York City Math Team and represented the city at the American
+          Regions Mathematics League and the New York State Mathematics League in 2024.
+          From fifth through eleventh grade, I attended the{" "}
+          <a href={mathMAddicts.href}>{mathMAddicts.name}</a> enrichment program. I now serve on
+          its junior board and grade student solutions part time.
+        </p>
         <p>
           I still use the habits I learned in competitive math when I write code. I start with
           a small example, look for a pattern, and test whether it holds in trickier cases.
