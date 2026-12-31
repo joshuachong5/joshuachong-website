@@ -1,17 +1,14 @@
 .station {
+  composes: theme from "./dialog-theme.module.css";
   width: min(65rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   margin: auto;
   padding: clamp(1rem, 3.5vw, 2rem);
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid #506472;
+  border: 1px solid var(--line);
   border-radius: 0.85rem;
-  background: #17232d;
-  color: #f4f7fa;
 }
-
-.station::backdrop { background: #0a1019bd; }
 
 .header {
   display: flex;

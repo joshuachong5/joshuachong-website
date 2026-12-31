@@ -21,8 +21,8 @@ export function ResearchExhibit({ paper, dialogRef }: { paper: ResearchPublicati
       <article className={styles.body}>
         <h3 className="text-lg leading-snug font-semibold">{paper.question.join(" ")}</h3>
         <p className="mt-2!">{paper.answer}</p>
-        <h4 className="mt-4 text-sm font-semibold text-[#f2c58a]">Key takeaways</h4>
-        <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[#d0ddd4]">
+        <h4 className="mt-4 text-sm font-semibold text-(--dialog-accent)">Key takeaways</h4>
+        <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed text-(--dialog-muted)">
           {paper.takeaways.map((takeaway) => <li key={takeaway}>{takeaway}</li>)}
         </ul>
         <p className="text-sm">
@@ -31,7 +31,7 @@ export function ResearchExhibit({ paper, dialogRef }: { paper: ResearchPublicati
           {paper.dataCollected.join(" · ")}
         </p>
         <div className="mt-5 border-t border-[var(--line)] pt-4">
-          <h4 className="text-sm font-semibold text-[#f2c58a]">My contribution</h4>
+          <h4 className="text-sm font-semibold text-(--dialog-accent)">My contribution</h4>
           <p className="text-sm">
             {paper.role}
             {paper.institution && (
@@ -48,9 +48,9 @@ export function ResearchExhibit({ paper, dialogRef }: { paper: ResearchPublicati
           <p>{paper.summary}</p>
         </div>
         <div className="mt-5 border-t border-[var(--line)] pt-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#f2c58a]">{paper.venue}</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-(--dialog-accent)">{paper.venue}</div>
           <h4 className="mt-2 font-semibold">{paper.title}</h4>
-          <a className="mt-3 inline-block font-semibold text-[#f2c58a] underline underline-offset-4" href={paper.href}>
+          <a className="mt-3 inline-block font-semibold underline underline-offset-4" href={paper.href}>
             {paper.linkLabel} <ArrowIcon />
           </a>
         </div>
