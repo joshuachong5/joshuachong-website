@@ -1,3 +1,4 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import Image from "next/image";
 import { type RefObject, useEffect, useState } from "react";
 import { ChessGame } from "./chess-game";
@@ -69,7 +70,7 @@ export function ChessExhibit({ dialogRef, active, onClose }: Props) {
               Google DeepMind’s AlphaZero chess engine inspired me to study computer science. In 2017,
               I watched AI change a game I loved. AlphaZero learned through self-play and went undefeated
               in a 100-game match against Stockfish. If AI could do that in a board game I’d spent years playing,
-              what else could it do? <a href="https://arxiv.org/abs/1712.01815" target="_blank" rel="noreferrer">AlphaZero paper ↗</a>
+              what else could it do? <a href="https://arxiv.org/abs/1712.01815" target="_blank" rel="noreferrer">AlphaZero paper <ArrowIcon /></a>
             </p>
             <p>
               While I stopped playing chess competitively at 13, I still use the same analytical thinking
@@ -98,9 +99,9 @@ export function ChessExhibit({ dialogRef, active, onClose }: Props) {
           <div className={styles.sectionHeading}>
             <h3 id="chess-gallery-title">Chess photos</h3>
             <div className={styles.galleryControls}>
-              <button type="button" className={styles.control} onClick={() => stepPhoto(-1)} aria-label="Previous photo">←</button>
+              <button type="button" className={styles.control} onClick={() => stepPhoto(-1)} aria-label="Previous photo"><ArrowIcon direction="left" /></button>
               <span aria-hidden="true">{photoIndex + 1} / {photos.length}</span>
-              <button type="button" className={styles.control} onClick={() => stepPhoto(1)} aria-label="Next photo">→</button>
+              <button type="button" className={styles.control} onClick={() => stepPhoto(1)} aria-label="Next photo"><ArrowIcon direction="right" /></button>
             </div>
           </div>
           {active && (

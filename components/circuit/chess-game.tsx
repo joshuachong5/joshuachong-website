@@ -1,11 +1,12 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChessPiece } from "./chess-piece";
 import styles from "./chess-exhibit.module.css";
 
 const files = "abcdefgh";
 const whiteSquares = Array.from({ length: 64 }, (_, index) => `${files[index % 8]}${8 - Math.floor(index / 8)}` as Square);
 const blackSquares = [...whiteSquares].reverse();
-const symbols = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
 const names = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 const promotions = ["q", "r", "b", "n"] as const;
 
@@ -189,7 +190,7 @@ export function ChessGame({ active }: { active: boolean }) {
             >
               {file === 0 && <span className={styles.rank} aria-hidden="true">{square[1]}</span>}
               {rank === 7 && <span className={styles.file} aria-hidden="true">{square[0]}</span>}
-              {piece && <span className={styles.piece} data-color={piece.color} aria-hidden="true">{symbols[piece.type]}</span>}
+              {piece && <ChessPiece type={piece.type} color={piece.color} />}
               {isTarget && !piece && <span className={styles.target} aria-hidden="true" />}
             </button>
           );
@@ -202,7 +203,7 @@ export function ChessGame({ active }: { active: boolean }) {
           {promotions.map((piece, index) => (
             <button key={piece} ref={index === 0 ? promotionControl : undefined} className={styles.control}
               aria-label={`Promote to ${names[piece]}`} type="button" onClick={() => play(promotion, piece)}>
-              <span aria-hidden="true">{symbols[piece]}</span>
+              <ChessPiece type={piece} color={playerColor} />
             </button>
           ))}
           <button type="button" className={styles.control} onClick={() => {
@@ -213,7 +214,7 @@ export function ChessGame({ active }: { active: boolean }) {
       )}
       <div className={styles.gameFooter}>
         <p role="status">{status}{lastNotation && !engineTurn ? ` Engine played ${lastNotation}.` : ""}</p>
-        <a href="https://github.com/joshuachong5/Chess-Engine" target="_blank" rel="noreferrer">Engine source ↗</a>
+        <a href="https://github.com/joshuachong5/Chess-Engine" target="_blank" rel="noreferrer">Engine source <ArrowIcon /></a>
       </div>
     </section>
   );

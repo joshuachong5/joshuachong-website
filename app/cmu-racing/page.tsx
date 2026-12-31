@@ -1,3 +1,4 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import Link from "next/link";
 import { SectionHeading } from "@/components/section-heading";
 import { TechnologyTags } from "@/components/technology-tags";
@@ -11,7 +12,7 @@ export default function CmuRacingPage() {
           href="/#top"
           className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-slate-700 transition-all duration-200 hover:border-slate-900 hover:text-slate-900"
         >
-          <span aria-hidden="true">←</span>
+          <ArrowIcon direction="left" />
           Back
         </Link>
       </div>

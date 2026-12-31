@@ -1,3 +1,4 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import silverstone from "@/data/silverstone-lines.json";
 import styles from "./trajectory-station.module.css";
@@ -127,7 +128,7 @@ export function TrajectoryStation({ dialogRef }: { dialogRef: RefObject<HTMLDial
           <div className={styles.method}>
             <h3>From cones to CarMaker</h3>
             <p>I paired cones across the track and fit a closed B-spline to the resulting centerline. I optimized the spline control points with a quadratic objective on the spline’s second derivatives and bounded lateral offsets using nearby cones. The Python pipeline then sampled the racing line at one-meter spacing and exported it to OpenDRIVE for CarMaker.</p>
-            <a href="https://arxiv.org/abs/2309.09186">B-spline method by Xue, Yue, and Dolan <span aria-hidden="true">↗</span></a>
+            <a href="https://arxiv.org/abs/2309.09186">B-spline method by Xue, Yue, and Dolan <ArrowIcon /></a>
           </div>
         </div>
       </div>

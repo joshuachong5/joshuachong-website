@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowIcon } from "@/components/arrow-icon";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
@@ -89,7 +90,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const [chessExhibitOpen, setChessExhibitOpen] = useState(false);
   const [replayingVex, setReplayingVex] = useState(false);
 
-  const currentStop = openStop ?? circuitStopIds.find((id) => isApproachingStop(distance, id)) ?? null;
+  const currentStop = openStop ?? circuitStopIds.findLast((id) => isApproachingStop(distance, id)) ?? null;
   const approachStop = !openStop && (!pendingStop || pendingStop === currentStop) ? currentStop : null;
   const starting = !currentStop && distance < circuitStops.cmr.stop;
   const ending = distance >= TRACK_LENGTH - 0.5;
@@ -306,10 +307,10 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
 
   let actionLabel: string | undefined;
   let onAction: (() => void) | undefined;
-  let actionIcon = "↗";
+  let actionIcon: "upRight" | "back" = "upRight";
   if (openStop) {
     actionLabel = "Back to track";
-    actionIcon = "↶";
+    actionIcon = "back";
     onAction = returnToTrack;
   } else if (starting) {
     actionLabel = "Visit CMR garage";
@@ -326,7 +327,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
     onAction = () => visitStop(currentStop);
   } else if (ending) {
     actionLabel = "Back to start";
-    actionIcon = "↶";
+    actionIcon = "back";
     onAction = () => jump(0);
   }
 
@@ -455,7 +456,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
             setChessExhibitOpen(true);
           }}
         >
-          <span aria-hidden="true">Read my chess story ↗</span>
+          <span aria-hidden="true">Read my chess story <ArrowIcon /></span>
         </button>
 
         <button
@@ -468,7 +469,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           aria-controls="math-exhibit"
           onClick={() => mathDialog.current?.showModal()}
         >
-          <span aria-hidden="true">View details ↗</span>
+          <span aria-hidden="true">View details <ArrowIcon /></span>
         </button>
 
         {researchPublications.map(({ id, shortTitle }) => (
@@ -503,7 +504,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
             setRobotExhibitOpen(true);
           }}
         >
-          Open exhibit <span aria-hidden="true">↗</span>
+          Open exhibit <ArrowIcon />
         </button>
 
         {replayingVex && (
@@ -535,7 +536,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
                 aria-controls={`${id}-exhibit`}
                 onClick={() => researchDialogs.current[id]?.showModal()}
               >
-                {shortTitle} <span aria-hidden="true">↗</span>
+                {shortTitle} <ArrowIcon />
               </button>
             ))}
             {currentStop === "math" && view === "unavailable" && (
@@ -546,12 +547,12 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
                 aria-controls="math-exhibit"
                 onClick={() => mathDialog.current?.showModal()}
               >
-                Open math exhibit <span aria-hidden="true">↗</span>
+                Open math exhibit <ArrowIcon />
               </button>
             )}
             {actionLabel && !pendingStop && (
               <button ref={trackAction} type="button" className={styles.action} onClick={onAction}>
-                {actionLabel} <span aria-hidden="true">{actionIcon}</span>
+                {actionLabel} <ArrowIcon direction={actionIcon} />
               </button>
             )}
           </div>

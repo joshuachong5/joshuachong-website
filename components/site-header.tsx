@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowIcon } from "@/components/arrow-icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
@@ -29,7 +30,7 @@ export function SiteHeader() {
               Coursework
             </button>
             <a href={socialLinks.resume}>Résumé</a>
-            <a href={socialLinks.email}>Contact <span aria-hidden="true">↗</span></a>
+            <a href={socialLinks.email}>Contact <ArrowIcon /></a>
           </nav>
         </header>
         <CourseworkDialog dialogRef={courseworkDialog} />

@@ -177,7 +177,7 @@
   opacity: 0;
   visibility: hidden;
   text-shadow: 0 1px 12px #0d1725b3;
-  transition: opacity 200ms ease, visibility 200ms;
+  transition: opacity 200ms ease;
 }
 
 .approachTitle[data-visible="true"] {

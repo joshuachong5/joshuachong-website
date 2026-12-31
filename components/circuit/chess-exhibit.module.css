@@ -135,18 +135,18 @@
 }
 
 .piece {
-  font-family: "DejaVu Sans", "Arial Unicode MS", "Segoe UI Symbol", sans-serif;
-  font-size: clamp(1rem, 9cqw, 3.9rem);
-  line-height: 1;
-  color: #212127;
+  --piece-outline: #11131a;
+  display: block;
+  width: 92%;
+  height: 92%;
+  fill: #252730;
+  stroke: var(--piece-outline);
   pointer-events: none;
 }
 
 .piece[data-color="w"] {
-  color: #fff5dc;
-  -webkit-text-stroke: 0.028em #35261e;
-  paint-order: stroke fill;
-  text-shadow: 0 1px 1px #30211d;
+  --piece-outline: #49372a;
+  fill: #fff5dc;
 }
 
 .rank,
@@ -173,7 +173,7 @@
   margin-top: 0.7rem;
 }
 
-.promotion button span { font-size: 1.35rem; }
+.promotion .piece { width: 1.55rem; height: 1.55rem; }
 .gameFooter { align-items: baseline; flex-wrap: wrap; margin-top: 0.68rem; }
 .gameFooter p, .gameFooter a { font-size: 0.83rem; }
 .gameFooter p { color: var(--muted); }

@@ -1,3 +1,4 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import type { Ref } from "react";
 import type { ResearchPublication } from "./research-publications";
 import styles from "./math-exhibit.module.css";
@@ -50,7 +51,7 @@ export function ResearchExhibit({ paper, dialogRef }: { paper: ResearchPublicati
           <div className="text-xs font-semibold uppercase tracking-wider text-[#f2c58a]">{paper.venue}</div>
           <h4 className="mt-2 font-semibold">{paper.title}</h4>
           <a className="mt-3 inline-block font-semibold text-[#f2c58a] underline underline-offset-4" href={paper.href}>
-            {paper.linkLabel} <span aria-hidden="true">↗</span>
+            {paper.linkLabel} <ArrowIcon />
           </a>
         </div>
       </article>

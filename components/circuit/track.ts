@@ -2,13 +2,14 @@ import type { ResearchPublication } from "./research-publications";
 
 const TURN_ONE_ANGLE = 1.12;
 const TURN_TWO_ANGLE = 0.26 - TURN_ONE_ANGLE;
+export const PIT_STRAIGHT_END = 136;
 
 const route = [
-  { label: "Pit straight", length: 108, turn: 0 },
+  { label: "Pit straight", length: PIT_STRAIGHT_END, turn: 0 },
   { label: "Turn 1", length: 37 * TURN_ONE_ANGLE, turn: TURN_ONE_ANGLE },
-  { label: "Turn 1 exit", length: 40, turn: 0 },
+  { label: "Turn 1 exit", length: 46, turn: 0 },
   { label: "Turn 2", length: 39 * Math.abs(TURN_TWO_ANGLE), turn: TURN_TWO_ANGLE },
-  { label: "Back straight", length: 106, turn: 0 },
+  { label: "Back straight", length: 133, turn: 0 },
 ];
 
 type TrackSegment = {
@@ -49,17 +50,16 @@ export const TRACK_HALF_WIDTH = 5.6;
 export const RACING_LINE_OFFSET = -0.705;
 
 const researchBay = TURN_TWO_START + 23;
-const finalStopSpacing = 46;
-const mathBay = researchBay + finalStopSpacing;
-const hobbiesBay = mathBay + finalStopSpacing;
+const mathBay = researchBay + 74;
+const hobbiesBay = mathBay + 48;
 
 export const circuitStops = {
-  cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24, approachStart: 7 },
-  vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80, approachStart: 51 },
-  chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139, approachStart: 105 },
-  research: { label: "Research", shortName: "the research stop", interior: "Select a poster", bay: researchBay, stop: researchBay - 11, approachStart: 177 },
-  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: mathBay, stop: mathBay - 11, approachStart: mathBay - 32 },
-  hobbies: { label: "Off the Track", shortName: "the hobbies stop", interior: "Under construction", bay: hobbiesBay, stop: hobbiesBay - 11, approachStart: hobbiesBay - 32 },
+  cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 70, stop: 52, approachStart: 7 },
+  vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 122, stop: 113, approachStart: 58 },
+  chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 193, stop: 162, approachStart: 114 },
+  research: { label: "Research", shortName: "the research stop", interior: "Select a poster", bay: researchBay, stop: researchBay - 11, approachStart: 179 },
+  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: mathBay, stop: mathBay - 21, approachStart: researchBay - 7 },
+  hobbies: { label: "Off the Track", shortName: "the hobbies stop", interior: "Under construction", bay: hobbiesBay, stop: hobbiesBay - 11, approachStart: mathBay - 18 },
 };
 
 export type CircuitStopId = keyof typeof circuitStops;
@@ -82,7 +82,8 @@ export const leadershipColumns = [
 
 export function isApproachingStop(distance: number, id: CircuitStopId) {
   const { approachStart, bay } = circuitStops[id];
-  return distance >= approachStart && distance < bay + 7;
+  const approachEnd = id === "hobbies" ? bay : bay + 7;
+  return distance >= approachStart && distance < approachEnd;
 }
 
 export function isNearStop(distance: number, id: CircuitStopId) {
