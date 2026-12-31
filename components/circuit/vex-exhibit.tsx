@@ -37,14 +37,17 @@ export function VexExhibit({ dialogRef, open, onClose, onReplay }: Props) {
         <form method="dialog"><button type="submit" className={dialog.close}>Back to field</button></form>
       </div>
       <div className={styles.intro}>
-        <div>
-          <p className={styles.role}>Lead and sole programmer</p>
-          <p>VEX is where I got into robotics. I competed with Team 955R from 9th through 12th grade, and we qualified for the VEX Robotics World Championship three times.</p>
-          <p>
-            Our 103-point Robot Skills score ranked 169th worldwide in the 2024–25 High Stakes season. Relative to all 9,566 registered high-school VEX V5 teams, that’s about the <strong>top 1.8%</strong>.
-          </p>
-        </div>
-        <button type="button" className={circuit.action} onClick={onReplay}>Replay autonomous routine</button>
+        <p className={styles.role}>Lead and sole programmer</p>
+        <p>VEX is where I got into robotics. I competed with Team 955R from 9th through 12th grade, and we qualified for the VEX Robotics World Championship three times.</p>
+        <p>
+          Our 103-point Robot Skills score ranked 169th worldwide in the 2024–25 High Stakes season. Relative to all 9,566 registered high-school VEX V5 teams, that’s about the <strong>top 1.8%</strong>.
+        </p>
+      </div>
+      <div className={styles.replayCallout}>
+        <p>Watch our one-minute skills run from above the field, with synced competition footage.</p>
+        <button type="button" className={`${circuit.action} ${circuit.replayAction}`} onClick={onReplay}>
+          Replay autonomous routine
+        </button>
       </div>
       {open && <>
         <details className={styles.photos}>

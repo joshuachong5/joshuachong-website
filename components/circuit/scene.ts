@@ -1491,8 +1491,8 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
 
   setRun(null);
   const exhibitBottom = fieldY + 2.82;
-  const exhibitPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.52), new THREE.MeshBasicMaterial());
-  exhibitPlane.position.set(center, exhibitBottom + 0.26, 0);
+  const exhibitPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.52), new THREE.MeshBasicMaterial());
+  exhibitPlane.position.set(center, exhibitBottom + exhibitPlane.geometry.parameters.height / 2, 0);
   // The audience wall stake sits on the -X wall of the field.
   exhibitPlane.rotation.y = -Math.PI / 2;
   exhibitPlane.visible = false;
@@ -1634,7 +1634,8 @@ export function createCircuitScene(
   let researchPostersProjected = false;
   let vexExhibitProjected = false;
   let replayActive = false;
-  let replayExit = 0;
+  let replayProgress = 0;
+  let onReplayCameraSettled: (() => void) | undefined;
   let travel: {
     start: number;
     end: number;
@@ -1696,9 +1697,9 @@ export function createCircuitScene(
       fov = THREE.MathUtils.lerp(trackFov, interiorFov, approach);
     }
 
-    if (replayActive || replayExit > 0) {
+    if (replayProgress > 0) {
       const bay = circuitStops.vex.bay;
-      const blend = replayActive ? 1 : THREE.MathUtils.smoothstep(replayExit, 0, 1);
+      const blend = THREE.MathUtils.smootherstep(replayProgress, 0, 1);
       camera.position.x = THREE.MathUtils.lerp(camera.position.x, GARAGE_FRONT - 0.95, blend);
       camera.position.y = THREE.MathUtils.lerp(camera.position.y, 9.3, blend);
       camera.position.z = THREE.MathUtils.lerp(camera.position.z, -bay - 5.3, blend);
@@ -1721,7 +1722,7 @@ export function createCircuitScene(
     const chessSettled = destinationProgress === 1 && insideDestination && destination === "chess";
     const mathSettled = destinationProgress === 1 && insideDestination && destination === "math";
     const researchSettled = destinationProgress === 1 && insideDestination && destination === "research";
-    const vexSettled = destinationProgress === 1 && insideDestination && destination === "vex" && !replayActive && replayExit === 0;
+    const vexSettled = destinationProgress === 1 && insideDestination && destination === "vex" && !replayActive && replayProgress === 0;
     if (garageSettled || chessSettled || mathSettled || researchSettled || vexSettled) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
@@ -1757,8 +1758,8 @@ export function createCircuitScene(
       exhibitPlane.updateMatrixWorld();
       let projection = projectPanel(exhibitPlane, camera, viewport);
       if (projection) {
-        // Keep the button legible on narrow displays without moving its lower edge off the ladder.
-        const scale = Math.max(1, 124 / projection.width, 44 / projection.height);
+        // Keep the button legible on narrow displays while anchoring the lower edge above the ladder.
+        const scale = Math.max(1, 164 / projection.width, 44 / projection.height);
         if (scale > 1) {
           exhibitPlane.scale.setScalar(scale);
           exhibitPlane.position.y = exhibitBottom + halfHeight * scale;
@@ -1778,7 +1779,7 @@ export function createCircuitScene(
     const elapsed = previous ? Math.min(now - previous, 40) : 16;
     previous = now;
     let arrive: (() => void) | undefined;
-    if (travel && destinationProgress === 0 && replayExit === 0) {
+    if (travel && destinationProgress === 0 && replayProgress === 0) {
       const journey = travel;
       journey.elapsed = Math.min(journey.elapsed + elapsed, journey.duration);
       const progress = THREE.MathUtils.smootherstep(journey.elapsed, 0, journey.duration);
@@ -1796,14 +1797,18 @@ export function createCircuitScene(
 
     const entranceStep = insideDestination ? elapsed / entranceDuration : -elapsed / (travel ? 500 : 820);
     destinationProgress = THREE.MathUtils.clamp(destinationProgress + entranceStep, 0, 1);
-    if (replayExit > 0) {
-      replayExit = Math.max(0, replayExit - elapsed / 350);
-      if (replayExit === 0) competition.setRun(null);
+    const replayTarget = Number(replayActive);
+    if (replayProgress !== replayTarget) {
+      const replayStep = replayActive ? elapsed / 850 : -elapsed / 450;
+      replayProgress = THREE.MathUtils.clamp(replayProgress + replayStep, 0, 1);
+      if (replayProgress === 0) competition.setRun(null);
     }
 
     render();
     arrive?.();
-    const destinationDone = destinationProgress === Number(insideDestination) && replayExit === 0;
+    const replayDone = replayProgress === Number(replayActive);
+    if (replayDone) finishReplayCameraMove();
+    const destinationDone = destinationProgress === Number(insideDestination) && replayDone;
     frame = trackDone && destinationDone && !travel ? 0 : requestAnimationFrame(animate);
   }
 
@@ -1816,7 +1821,7 @@ export function createCircuitScene(
   function setPosition(distance: number, instant = false) {
     target = distance;
     if (instant) {
-      if (destinationProgress === Number(insideDestination) && replayExit === 0 && !travel) pause();
+      if (destinationProgress === Number(insideDestination) && replayProgress === Number(replayActive) && !travel) pause();
       position = target;
       render();
     } else if (Math.abs(target - position) >= 0.015) {
@@ -1833,24 +1838,30 @@ export function createCircuitScene(
   function setDestination(id: CircuitStopId | null, instant = false, fromTravel = false) {
     insideDestination = id !== null;
     entranceDuration = fromTravel ? 680 : 1100;
-    if (id !== "vex" && replayActive) {
+    if (id !== "vex") {
       replayActive = false;
-      if (replayExit === 0) competition.setRun(null);
+      onReplayCameraSettled = undefined;
+      if (instant && replayProgress > 0) {
+        replayProgress = 0;
+        competition.setRun(null);
+      }
     }
     if (id && id !== destination) {
       destination = id;
       destinationProgress = 0;
     }
     if (instant) {
-      if (replayExit > 0) {
-        replayExit = 0;
-        competition.setRun(null);
-      }
       destinationProgress = Number(insideDestination);
       render();
-    } else if (destinationProgress !== Number(insideDestination)) {
+    } else if (destinationProgress !== Number(insideDestination) || replayProgress !== Number(replayActive)) {
       requestFrame();
     }
+  }
+
+  function finishReplayCameraMove() {
+    const onSettled = onReplayCameraSettled;
+    onReplayCameraSettled = undefined;
+    onSettled?.();
   }
 
   function resize() {
@@ -1891,7 +1902,6 @@ export function createCircuitScene(
         onArrival,
       };
       target = position;
-      if (replayActive) replayExit = 1;
       setDestination(null);
       // Freeze any remaining manual-scroll easing during the exit and sync to the rendered position.
       onPosition(position);
@@ -1900,10 +1910,22 @@ export function createCircuitScene(
     cancelTravel() {
       travel = null;
     },
-    setVexReplayTime(time: number | null) {
-      if (replayExit > 0) return;
-      replayActive = time !== null && insideDestination && destination === "vex";
-      competition.setRun(replayActive ? time : null);
+    setVexReplayView(active: boolean, instant: boolean, onSettled: () => void) {
+      replayActive = active;
+      onReplayCameraSettled = onSettled;
+      if (active) competition.setRun(0);
+      if (instant || replayProgress === Number(active)) {
+        replayProgress = Number(active);
+        if (!active) competition.setRun(null);
+        render();
+        finishReplayCameraMove();
+      } else {
+        requestFrame();
+      }
+    },
+    setVexReplayTime(time: number) {
+      if (!replayActive) return;
+      competition.setRun(time);
       render();
     },
     hitDestination,
@@ -1914,9 +1936,11 @@ export function createCircuitScene(
         if (!(object instanceof THREE.Mesh)) return;
         if (object instanceof THREE.InstancedMesh) object.dispose();
         object.geometry.dispose();
-        const { material } = object;
-        if (material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
-        material.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if (material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
+          material.dispose();
+        }
       });
       renderer.dispose();
     },

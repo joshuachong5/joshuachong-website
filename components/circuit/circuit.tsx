@@ -97,7 +97,8 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const [pendingStop, setPendingStop] = useState<CircuitStopId | null>(null);
   const [robotExhibitOpen, setRobotExhibitOpen] = useState(false);
   const [chessExhibitOpen, setChessExhibitOpen] = useState(false);
-  const [replayingVex, setReplayingVex] = useState(false);
+  const [vexReplayPhase, setVexReplayPhase] = useState<"field" | "entering" | "playing" | "leaving">("field");
+  const replayViewOpen = vexReplayPhase !== "field";
 
   const currentStop = openStop ?? circuitStopIds.findLast((id) => isApproachingStop(distance, id)) ?? null;
   const approachStop = !openStop && (!pendingStop || pendingStop === currentStop) ? currentStop : null;
@@ -136,7 +137,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       pendingDestination.current = null;
       setOpenStop(null);
       setPendingStop(null);
-      setReplayingVex(false);
+      setVexReplayPhase("field");
       setView("unavailable");
     }
 
@@ -242,22 +243,28 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   function lookIntoStop(id: CircuitStopId | null) {
     const fromTravel = id !== null && pendingDestination.current === id;
     cancelVisit();
-    if (id !== "vex") setReplayingVex(false);
+    if (id !== "vex") setVexReplayPhase("field");
     destinationView.current = id;
     setOpenStop(id);
     scene.current?.setDestination(id, window.matchMedia(reducedMotionQuery).matches, fromTravel);
   }
 
   function startVexReplay() {
+    if (!scene.current || vexReplayPhase !== "field") return;
     robotDialog.current?.close();
-    scene.current?.setVexReplayTime(0);
-    setReplayingVex(true);
+    run.current?.focus({ preventScroll: true });
+    setVexReplayPhase("entering");
+    scene.current.setVexReplayView(true, reducedMotion, () => setVexReplayPhase("playing"));
   }
 
   function closeVexReplay() {
-    setReplayingVex(false);
-    scene.current?.setVexReplayTime(null);
-    requestAnimationFrame(() => vexExhibitAction.current?.focus({ preventScroll: true }));
+    if (!scene.current || vexReplayPhase === "leaving") return;
+    run.current?.focus({ preventScroll: true });
+    setVexReplayPhase("leaving");
+    scene.current.setVexReplayView(false, reducedMotion, () => {
+      setVexReplayPhase("field");
+      requestAnimationFrame(() => vexExhibitAction.current?.focus({ preventScroll: true }));
+    });
   }
 
   function returnToTrack() {
@@ -303,7 +310,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       pendingDestination.current = id;
       setOpenStop(null);
       setPendingStop(id);
-      setReplayingVex(false);
+      setVexReplayPhase("field");
       const runElement = run.current;
       const stageElement = stage.current;
       scene.current.travelTo(id, (next) => {
@@ -319,15 +326,16 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       ref={run}
       className={`${styles.run} ${headingFontClassName}`}
       style={circuitSize}
+      tabIndex={-1}
       aria-labelledby="circuit-title"
       data-open-stop={openStop ?? undefined}
       data-traveling={pendingStop ?? undefined}
-      data-vex-replay={replayingVex || undefined}
+      data-vex-replay={replayViewOpen || undefined}
       onKeyDown={(event) => {
         if ((!openStop && !pendingStop) || event.defaultPrevented || event.key !== "Escape") return;
         event.preventDefault();
         if (pendingStop) cancelVisit();
-        else if (replayingVex) closeVexReplay();
+        else if (replayViewOpen) closeVexReplay();
         else returnToTrack();
       }}
     >
@@ -487,7 +495,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
         <button
           ref={vexExhibitAction}
           type="button"
-          className={`${styles.action} ${styles.exhibitAction}`}
+          className={`${styles.action} ${styles.vexExploreAction}`}
           hidden
           aria-haspopup="dialog"
           aria-controls="vex-exhibit"
@@ -496,10 +504,10 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
             setRobotExhibitOpen(true);
           }}
         >
-          Open exhibit <ArrowIcon />
+          Explore Team 955R <ArrowIcon />
         </button>
 
-        {replayingVex && (
+        {vexReplayPhase === "playing" && (
           <VexReplay
             autoPlay={!reducedMotion}
             onTimeChange={(time) => scene.current?.setVexReplayTime(time)}
@@ -507,7 +515,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           />
         )}
 
-        <div className={styles.bottom} hidden={replayingVex}>
+        <div className={styles.bottom} hidden={replayViewOpen}>
           <div className={styles.location}>
             <p className={styles.locationLabel}>{openStop ? circuitStops[openStop].interior : currentStop ? "Pit stop" : "Circuit position"}</p>
             <p className={styles.locationName}>{currentStop ? circuitStops[currentStop].label : trackSection}</p>

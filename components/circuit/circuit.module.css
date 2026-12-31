@@ -416,6 +416,14 @@
   background: #ffda9c;
 }
 
+.replayAction::before {
+  width: 0;
+  height: 0;
+  border-block: 0.35em solid transparent;
+  border-left: 0.55em solid currentColor;
+  content: "";
+}
+
 .bannerAction {
   margin-top: 0.85rem;
   border: 1px solid #64768a;
@@ -427,18 +435,23 @@
 .bannerAction:hover { background: #253647; }
 .bannerAction svg { color: var(--blue); }
 
-.exhibitAction {
+.vexExploreAction {
   position: absolute;
   inset: 0 auto auto 0;
   z-index: 2;
   min-height: 0;
-  padding: 0 0.55rem;
+  padding: 0 0.75rem;
+  border: 1px solid #a4b9ce;
+  background: #15202ce8;
+  color: var(--light);
   transform-origin: 0 0;
   box-shadow: 0 4px 16px #11182185;
 }
 
-.exhibitAction[hidden],
-.run[data-vex-replay] .exhibitAction {
+.vexExploreAction:hover { background: #253647; }
+
+.vexExploreAction[hidden],
+.run[data-vex-replay] .vexExploreAction {
   display: none;
 }
 

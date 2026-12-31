@@ -114,7 +114,7 @@ function buildParkFurniture(plaza: THREE.Group) {
 
   for (const side of [-1, 1]) {
     const bench = new THREE.Group();
-    bench.position.set(10.52, 0.04, side * 2.78);
+    bench.position.set(11.65, 0.04, side * 2.78);
     plaza.add(bench);
     for (const z of [-0.84, 0.84]) {
       box(bench, metal, [0.47, 0.09, 0.13], [0.05, 0.08, z]);
