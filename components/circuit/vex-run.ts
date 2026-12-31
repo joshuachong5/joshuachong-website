@@ -39,8 +39,11 @@ type TransferCue = {
 
 export const vexRobotScale = 0.76;
 export const vexIntakeSpeed = 0.85;
-export const goalFlipDuration = 0.22;
+export const goalFlipDuration = 0.16;
 export const goalDropDuration = 0.10;
+// Keep the scoring cues aligned with the paired wall-stake motion and footage.
+const minimumGoalTransferTime = 0.32;
+const goalFlipOverlap = 0.035;
 const openingWallContact = 10.94;
 const farRingApproachStart = 6.39;
 const farRingArrival = 8.11;
@@ -393,10 +396,13 @@ const timedTransfers = transferCues.flatMap((cue) => {
   const liftDuration = contact ? Math.min(0.52, (cue.score - pickup) * 0.77) / vexIntakeSpeed : 0;
   const pullEnd = pickup + liftDuration * 0.32;
   const liftStart = cue.intakeResume ?? pickup + liftDuration * 0.24;
-  const intakeEnd = cue.intakeResume === undefined ? pickup + liftDuration : liftStart + liftDuration * 0.68;
+  const nominalIntakeEnd = cue.intakeResume === undefined ? pickup + liftDuration : liftStart + liftDuration * 0.68;
   const score = cue.destination.kind === "goal"
-    ? Math.max(cue.score, intakeEnd + goalFlipDuration + goalDropDuration)
+    ? Math.max(cue.score, nominalIntakeEnd + minimumGoalTransferTime)
     : cue.score;
+  const intakeEnd = cue.destination.kind === "goal"
+    ? score - goalDropDuration - goalFlipDuration + goalFlipOverlap
+    : nominalIntakeEnd;
   return [{ ...cue, slot, contact, pickup, pullEnd, liftStart, intakeEnd, score }];
 });
 

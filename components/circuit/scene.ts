@@ -1439,17 +1439,13 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
         workPoint.lerp(intake, 1 - lift).lerp(floorPoint, 1 - pull);
       }
       const conveyorAngle = conveyorSlope * THREE.MathUtils.smoothstep(lift, 0, 0.20) * (1 - handoff);
-      workPoint.applyAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw).add(robot.position);
-      mesh.position.copy(workPoint);
+      const up = THREE.Object3D.DEFAULT_UP;
+      const angle = goal ? flipAngle(elapsed, score) : 0;
+      // Rotate the moving ring around the outlet as the conveyor finishes lifting it.
+      if (angle !== 0) workPoint.sub(flipPivot).applyAxisAngle(flipAxis, angle).add(flipPivot);
+      mesh.position.copy(workPoint).applyAxisAngle(up, pose.yaw).add(robot.position);
       if (goal) {
-        // Swing over the outlet around a fixed transverse pivot.
         const lip = score - goalDropDuration;
-        const angle = flipAngle(elapsed, score);
-        const up = THREE.Object3D.DEFAULT_UP;
-        if (angle !== 0) {
-          mesh.position.copy(discharge).sub(flipPivot).applyAxisAngle(flipAxis, angle).add(flipPivot);
-          mesh.position.applyAxisAngle(up, pose.yaw).add(robot.position);
-        }
         const fall = Math.max(0, (elapsed - lip) / (score - lip));
         mesh.position.lerp(seated, fall * fall);
         mesh.quaternion.setFromAxisAngle(up, pose.yaw);
