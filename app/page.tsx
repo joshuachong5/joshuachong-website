@@ -7,6 +7,7 @@ import {
   experienceEntries,
   featureProjects,
   mathAccomplishments,
+  mathMAddicts,
   profile,
 } from "@/data/site";
 
@@ -85,6 +86,14 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
+            <section className="mt-5 border-t border-slate-200 pt-4" aria-labelledby="home-math-program-title">
+              <h3 id="home-math-program-title" className="font-semibold text-slate-950">
+                <a href={mathMAddicts.href} className="text-teal-800 underline underline-offset-4 hover:text-teal-950">
+                  {mathMAddicts.name}
+                </a>
+              </h3>
+              <p className="mt-2 max-w-2xl text-base leading-relaxed text-slate-700">{mathMAddicts.summary}</p>
+            </section>
           </div>
         </section>
 

@@ -1,3 +1,5 @@
+import type { ResearchPublication } from "./research-publications";
+
 const TURN_ONE_ANGLE = 1.12;
 const TURN_TWO_ANGLE = 0.26 - TURN_ONE_ANGLE;
 
@@ -47,9 +49,11 @@ export const TRACK_HALF_WIDTH = 5.6;
 export const RACING_LINE_OFFSET = -0.705;
 
 export const circuitStops = {
-  cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24 },
-  vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80 },
-  chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139 },
+  cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24, approachStart: 7 },
+  vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80, approachStart: 51 },
+  chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139, approachStart: 105 },
+  research: { label: "Research", shortName: "the research stop", interior: "Select a poster", bay: TURN_TWO_START + 23, stop: TURN_TWO_START + 12, approachStart: 177 },
+  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: BACK_STRAIGHT_START + 58, stop: BACK_STRAIGHT_START + 34, approachStart: BACK_STRAIGHT_START + 4 },
 };
 
 export type CircuitStopId = keyof typeof circuitStops;
@@ -62,13 +66,18 @@ export const projectStations = [
   { id: "technical-leadership", sign: ["Technical", "Leadership"] },
 ] as const;
 
-export type CircuitExhibitId = (typeof projectStations)[number]["id"] | "chess-board";
+export type CircuitExhibitId = (typeof projectStations)[number]["id"] | "chess-board" | "math-sculpture" | ResearchPublication["id"];
 
 export const leadershipColumns = [
   { id: "plan", label: "Plan", card: ["Owners", "and scope"], accent: "#edc889" },
   { id: "progress", label: "In Progress", card: ["Check in", "with team"], accent: "#aac8d1" },
   { id: "review", label: "Review", card: ["Design", "and code"], accent: "#d5a5a0" },
 ] as const;
+
+export function isApproachingStop(distance: number, id: CircuitStopId) {
+  const { approachStart, bay } = circuitStops[id];
+  return distance >= approachStart && distance < bay + 7;
+}
 
 export function isNearStop(distance: number, id: CircuitStopId) {
   const { stop, bay } = circuitStops[id];

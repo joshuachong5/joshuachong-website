@@ -6,9 +6,12 @@ import { CircuitMap } from "./circuit-map";
 import { ChessExhibit } from "./chess-exhibit";
 import { LeadershipStation } from "./leadership-station";
 import { LocalizationStation } from "./localization-station";
+import { MathExhibit } from "./math-exhibit";
+import { ResearchExhibit } from "./research-exhibit";
+import { researchPublications, type ResearchPublication } from "./research-publications";
 import { nycSolarElevation } from "./nyc-daylight";
 import { SlamStation } from "./slam-station";
-import { circuitStopIds, circuitStops, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackSectionLabel, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { circuitStopIds, circuitStops, isApproachingStop, isNearStop, leadershipColumns, projectStations, TRACK_LENGTH, trackSectionLabel, type CircuitExhibitId, type CircuitStopId } from "./track";
 import { TrajectoryStation } from "./trajectory-station";
 import { VexExhibit } from "./vex-exhibit";
 import { VexReplay } from "./vex-replay";
@@ -29,6 +32,14 @@ const approachTitles = {
   chess: {
     title: circuitStops.chess.label,
     description: "I played competitively from ages 5 to 13. Chess taught me to think several moves ahead, and I later wrote my own C++ engine.",
+  },
+  research: {
+    title: "Research · Technology Ethics",
+    description: "I studied safety and inclusion in immersive workplaces and data ethics in self-driving cars.",
+  },
+  math: {
+    title: circuitStops.math.label,
+    description: "I qualified for AIME three times and competed with the NYC Math Team.",
   },
 };
 
@@ -56,6 +67,8 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const leadershipDialog = useRef<HTMLDialogElement>(null);
   const robotDialog = useRef<HTMLDialogElement>(null);
   const chessDialog = useRef<HTMLDialogElement>(null);
+  const researchDialogs = useRef<Partial<Record<ResearchPublication["id"], HTMLDialogElement | null>>>({});
+  const mathDialog = useRef<HTMLDialogElement>(null);
   const vexExhibitAction = useRef<HTMLButtonElement>(null);
   const stationPanels = useRef<Partial<Record<CircuitExhibitId, HTMLElement | null>>>({});
   const scene = useRef<ReturnType<typeof createCircuitScene> | null>(null);
@@ -72,7 +85,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const [chessExhibitOpen, setChessExhibitOpen] = useState(false);
   const [replayingVex, setReplayingVex] = useState(false);
 
-  const currentStop = openStop ?? circuitStopIds.find((id) => isNearStop(distance, id)) ?? null;
+  const currentStop = openStop ?? circuitStopIds.find((id) => isApproachingStop(distance, id)) ?? null;
   const approachStop = !openStop && (!pendingStop || pendingStop === currentStop) ? currentStop : null;
   const starting = !currentStop && distance < circuitStops.cmr.stop;
   const ending = distance >= TRACK_LENGTH - 0.5;
@@ -258,6 +271,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
     const instant = window.matchMedia(reducedMotionQuery).matches;
     if (view === "unavailable") {
       jump(circuitStops[id].stop);
+      if (id === "math") mathDialog.current?.showModal();
     } else if (!destinationView.current && !pendingDestination.current && isNearStop(position.current, id)) {
       lookIntoStop(id);
     } else if (instant || !scene.current) {
@@ -298,9 +312,11 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
     onAction = () => visitStop("cmr");
   } else if (currentStop && view === "ready") {
     actionLabel = {
-      cmr: "Open garage",
-      vex: "Visit field",
+      cmr: "Visit CMR garage",
+      vex: "Visit VEX field",
       chess: "Visit chess plaza",
+      research: "Visit research stop",
+      math: "Visit math stop",
     }[currentStop];
     onAction = () => visitStop(currentStop);
   } else if (ending) {
@@ -362,6 +378,16 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           </div>
         ))}
 
+        {openStop === "research" && (
+          <div className={`${styles.approachTitle} ${styles.researchIntro}`} data-visible="true">
+            <h2>Technology Ethics</h2>
+            <p>
+              As AI and immersive technologies advance, it’s worth asking who can use them safely, what data they collect,
+              and who gets to decide how that data is used. Select either poster to see what I found in my research.
+            </p>
+          </div>
+        )}
+
         <CircuitMap distance={distance} currentStop={currentStop} onVisitStop={visitStop} />
 
         {projectStations.map(({ id, sign }) => {
@@ -420,6 +446,33 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <span aria-hidden="true">Read my chess story ↗</span>
         </button>
 
+        <button
+          ref={(element) => { stationPanels.current["math-sculpture"] = element; }}
+          type="button"
+          className={`${styles.stationPanel} ${styles.mathSculpture}`}
+          hidden
+          aria-label="View details about competitive math from the puzzle sculpture"
+          aria-haspopup="dialog"
+          aria-controls="math-exhibit"
+          onClick={() => mathDialog.current?.showModal()}
+        >
+          <span aria-hidden="true">View details ↗</span>
+        </button>
+
+        {researchPublications.map(({ id, shortTitle }) => (
+          <button
+            key={id}
+            ref={(element) => { stationPanels.current[id] = element; }}
+            type="button"
+            className={`${styles.stationPanel} ${styles.researchPoster}`}
+            hidden
+            aria-label={`Read paper: ${shortTitle}`}
+            aria-haspopup="dialog"
+            aria-controls={`${id}-exhibit`}
+            onClick={() => researchDialogs.current[id]?.showModal()}
+          />
+        ))}
+
         {openStop === "cmr" && (
           <ul className="sr-only" aria-label="Garage project stations">
             {projectStations.map((station) => <li key={station.id}>{station.sign.join(" ")}</li>)}
@@ -461,6 +514,29 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <div className={styles.actions}>
             {view === "unavailable" && <p className={styles.viewStatus} role="status">3D view unavailable. Explore with the map.</p>}
             {pendingStop && <p className={styles.viewStatus} role="status">Driving to {circuitStops[pendingStop].shortName}</p>}
+            {view === "unavailable" && currentStop === "research" && researchPublications.map(({ id, shortTitle }) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.action}
+                aria-haspopup="dialog"
+                aria-controls={`${id}-exhibit`}
+                onClick={() => researchDialogs.current[id]?.showModal()}
+              >
+                {shortTitle} <span aria-hidden="true">↗</span>
+              </button>
+            ))}
+            {currentStop === "math" && view === "unavailable" && (
+              <button
+                type="button"
+                className={styles.action}
+                aria-haspopup="dialog"
+                aria-controls="math-exhibit"
+                onClick={() => mathDialog.current?.showModal()}
+              >
+                Open math exhibit <span aria-hidden="true">↗</span>
+              </button>
+            )}
             {actionLabel && !pendingStop && (
               <button ref={trackAction} type="button" className={styles.action} onClick={onAction}>
                 {actionLabel} <span aria-hidden="true">{actionIcon}</span>
@@ -475,6 +551,14 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       <LeadershipStation dialogRef={leadershipDialog} />
       <VexExhibit dialogRef={robotDialog} open={robotExhibitOpen} onClose={() => setRobotExhibitOpen(false)} onReplay={startVexReplay} />
       <ChessExhibit dialogRef={chessDialog} active={chessExhibitOpen} onClose={() => setChessExhibitOpen(false)} />
+      {researchPublications.map((paper) => (
+        <ResearchExhibit
+          key={paper.id}
+          paper={paper}
+          dialogRef={(element) => { researchDialogs.current[paper.id] = element; }}
+        />
+      ))}
+      <MathExhibit dialogRef={mathDialog} />
     </main>
   );
 }

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { box, paint, signPanel } from "./scene-primitives";
+import { box, paint } from "./scene-primitives";
 import { circuitStops, trackPoint } from "./track";
 
 const squareSize = 0.215;
@@ -221,7 +221,7 @@ function buildPlazaGarden(plaza: THREE.Group) {
   plaza.add(new THREE.Mesh(grass, new THREE.MeshStandardMaterial({ color: 0xa49b5e, side: THREE.DoubleSide, roughness: 1 })));
 }
 
-export function buildChessPlaza(scene: THREE.Scene, anisotropy: number) {
+export function buildChessPlaza(scene: THREE.Scene) {
   const { bay } = circuitStops.chess;
   const origin = trackPoint(bay, -9.4);
   const plaza = new THREE.Group();
@@ -232,9 +232,6 @@ export function buildChessPlaza(scene: THREE.Scene, anisotropy: number) {
 
   const concrete = paint(0xa9a491);
   const joints = paint(0x878878);
-  const signFrame = paint(0x213636);
-  const brass = paint(0xc09254, 0.57);
-
   box(plaza, concrete, [13.8, 0.14, 12.7], [5.68, -0.07, 0]);
   for (const x of [0.55, 2.25, 4, 5.75, 7.5, 9.25, 11]) {
     box(plaza, joints, [0.021, 0.011, 12.5], [x, 0.004, 0]);
@@ -247,21 +244,6 @@ export function buildChessPlaza(scene: THREE.Scene, anisotropy: number) {
   buildParkFurniture(plaza);
   buildPlazaGarden(plaza);
 
-  const roadsideSign = new THREE.Group();
-  roadsideSign.position.set(0.06, 0, -5.62);
-  roadsideSign.rotation.y = 0.18;
-  plaza.add(roadsideSign);
-
-  const sign = signPanel(["Chess"], 2.84, 0.91, { trimColor: "#e0ae64", fontSize: 145, anisotropy });
-  sign.position.set(0, 2.31, -0.09);
-  sign.rotation.y = Math.PI;
-  roadsideSign.add(sign);
-  box(roadsideSign, signFrame, [2.99, 1.04, 0.16], [0, 2.31, 0]);
-  for (const x of [-1.21, 1.21]) {
-    box(roadsideSign, signFrame, [0.125, 2.04, 0.125], [x, 1.03, 0]);
-    box(roadsideSign, brass, [0.2, 0.11, 0.2], [x, 0.1, 0]);
-  }
-
   const focus = plaza.localToWorld(new THREE.Vector3(boardCenter, 0.42, 0));
-  return { plaza, board, focus, hotspots: [sign] };
+  return { plaza, board, focus };
 }

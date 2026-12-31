@@ -119,3 +119,10 @@ export const mathAccomplishments = [
   "NYC Math Team",
   "ARML/NYSML participation",
 ];
+
+export const mathMAddicts = {
+  name: "Math-M-Addicts",
+  href: "https://mathmaddicts.org/",
+  summary:
+    "I attended this New York City math-enrichment nonprofit’s program from fifth through eleventh grade. I now advise the organization as a junior board member and grade student solutions part time.",
+};

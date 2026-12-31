@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { buildChessPlaza } from "./chess-plaza";
 import { buildManhattanSkyline } from "./manhattan-skyline";
+import { buildMathPavilion } from "./math-pavilion";
+import { buildResearchStop } from "./research-stop";
 import { box, canvasPanel, paint, signPanel } from "./scene-primitives";
 import { createVexFloorRingTracer, type FloorRingPose } from "./vex-floor-rings";
 import { buildVexRobot } from "./vex-robot";
@@ -561,16 +563,6 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   }
   box(door, doorTrack, [0.14, 0.11, 12.44], [0.068, -3.14, 0]);
 
-  const blade = signPanel(["Carnegie Mellon", "Racing"], 4.9, 1.5, {
-    trimColor: "#b7333e",
-    fontSize: 132,
-    anisotropy: signAnisotropy,
-  });
-  blade.position.set(-2.35, 3.79, 8.37);
-  garage.add(blade);
-  box(garage, fascia, [5.02, 1.62, 0.18], [-2.35, 3.79, 8.25]);
-  box(garage, doorTrack, [1.08, 0.18, 0.56], [-0.28, 3.79, 8.02]);
-
   const screens = {
     "trajectory-optimization": trajectoryMonitor(signAnisotropy),
     localization: localizationMonitor(signAnisotropy),
@@ -647,7 +639,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
     }
   });
 
-  return { door, hotspots: [doorFace, blade], screens, titles };
+  return { door, hotspots: [doorFace], screens, titles };
 }
 
 function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
@@ -690,14 +682,6 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   fieldLight.position.set(4, 5.35, -2);
   fieldLight.target.position.set(6, 0.34, 0);
   pavilion.add(fieldLight, fieldLight.target);
-
-  const sign = signPanel(["VEX Robotics"], 4.85, 1.36, {
-    trimColor: "#e4b64c", fontSize: 121, anisotropy,
-  });
-  sign.position.set(-2.2, 4.22, 7.46);
-  pavilion.add(sign);
-  box(pavilion, dark, [5.04, 1.53, 0.17], [-2.2, 4.22, 7.36]);
-  box(pavilion, frame, [1.79, 0.16, 0.21], [0.51, 4.22, 7.27]);
 
   const center = 6.15;
   const edge = 3.6;
@@ -1392,7 +1376,7 @@ function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
   exhibitPlane.rotation.y = -Math.PI / 2;
   exhibitPlane.visible = false;
   pavilion.add(exhibitPlane);
-  return { hotspots: [sign], setRun, exhibitPlane, exhibitBottom };
+  return { setRun, exhibitPlane, exhibitBottom };
 }
 
 function buildCockpit(camera: THREE.PerspectiveCamera) {
@@ -1496,7 +1480,9 @@ export function createCircuitScene(
   const signAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()) || 1;
   const garage = buildGarage(scene, signAnisotropy);
   const competition = buildVexCompetition(scene, signAnisotropy);
-  const chess = buildChessPlaza(scene, signAnisotropy);
+  const chess = buildChessPlaza(scene);
+  const research = buildResearchStop(scene, signAnisotropy);
+  const math = buildMathPavilion(scene);
   const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
 
@@ -1510,6 +1496,8 @@ export function createCircuitScene(
   let insideDestination = false;
   let panelsProjected = false;
   let chessBoardProjected = false;
+  let mathSculptureProjected = false;
+  let researchPostersProjected = false;
   let vexExhibitProjected = false;
   let replayActive = false;
   let replayExit = 0;
@@ -1547,6 +1535,14 @@ export function createCircuitScene(
       lookAt.lerp(chess.focus, turn);
       const plazaFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.51 / camera.aspect)));
       fov = THREE.MathUtils.lerp(trackFov, plazaFov, approach);
+    } else if (destinationProgress > 0 && (destination === "math" || destination === "research")) {
+      turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
+      const approach = THREE.MathUtils.smootherstep(destinationProgress, 0.23, 1);
+      const exhibit = destination === "research" ? research : math;
+      camera.position.lerp(exhibit.camera, approach);
+      lookAt.lerp(exhibit.focus, turn);
+      const pavilionFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.49 / camera.aspect)));
+      fov = THREE.MathUtils.lerp(trackFov, pavilionFov, approach);
     } else if (destinationProgress > 0) {
       const { bay } = circuitStops[destination];
       const atField = destination === "vex";
@@ -1589,8 +1585,10 @@ export function createCircuitScene(
     camera.updateProjectionMatrix();
     const garageSettled = destinationProgress === 1 && insideDestination && destination === "cmr";
     const chessSettled = destinationProgress === 1 && insideDestination && destination === "chess";
+    const mathSettled = destinationProgress === 1 && insideDestination && destination === "math";
+    const researchSettled = destinationProgress === 1 && insideDestination && destination === "research";
     const vexSettled = destinationProgress === 1 && insideDestination && destination === "vex" && !replayActive && replayExit === 0;
-    if (garageSettled || chessSettled || vexSettled) {
+    if (garageSettled || chessSettled || mathSettled || researchSettled || vexSettled) {
       scene.updateMatrixWorld();
       renderer.getSize(viewport);
     }
@@ -1607,6 +1605,16 @@ export function createCircuitScene(
       onPanelProjection("chess-board", chessSettled ? projectPanel(chess.board, camera, viewport) : null);
     }
     chessBoardProjected = chessSettled;
+    if (mathSettled || mathSculptureProjected) {
+      onPanelProjection("math-sculpture", mathSettled ? projectPanel(math.hitArea, camera, viewport) : null);
+    }
+    mathSculptureProjected = mathSettled;
+    if (researchSettled || researchPostersProjected) {
+      for (const { id, mesh } of research.posters) {
+        onPanelProjection(id, researchSettled ? projectPanel(mesh, camera, viewport) : null);
+      }
+    }
+    researchPostersProjected = researchSettled;
     if (vexSettled) {
       const { exhibitPlane, exhibitBottom } = competition;
       const halfHeight = exhibitPlane.geometry.parameters.height / 2;
@@ -1765,8 +1773,7 @@ export function createCircuitScene(
     },
     hitDestination(clientX: number, clientY: number): CircuitStopId | null {
       if (hits(clientX, clientY, garage.hotspots)) return "cmr";
-      if (hits(clientX, clientY, competition.hotspots)) return "vex";
-      if (hits(clientX, clientY, chess.hotspots)) return "chess";
+      if (hits(clientX, clientY, research.hotspots)) return "research";
       return null;
     },
     destroy() {
@@ -1777,7 +1784,7 @@ export function createCircuitScene(
         if (object instanceof THREE.InstancedMesh) object.dispose();
         object.geometry.dispose();
         const { material } = object;
-        if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
+        if (material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
         material.dispose();
       });
       renderer.dispose();
