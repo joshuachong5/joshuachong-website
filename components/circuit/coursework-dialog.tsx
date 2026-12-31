@@ -72,7 +72,7 @@ export function CourseworkDialog({ dialogRef }: { dialogRef: RefObject<HTMLDialo
           <li key={code} className="py-3 first:pt-0 last:pb-0">
             <h3 className="text-base leading-snug font-semibold">
               <a href={href}>
-                <span className="mr-2 font-mono text-xs whitespace-nowrap">{code}</span>{" "}
+                <span className="mr-2 whitespace-nowrap">{code}</span>{" "}
                 {title}
               </a>
             </h3>

@@ -81,6 +81,7 @@ export function TrajectoryStation({ dialogRef }: { dialogRef: RefObject<HTMLDial
       ref={dialogRef}
       className={styles.station}
       aria-labelledby="trajectory-station-title"
+      aria-describedby="trajectory-station-description"
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
       }}
@@ -91,6 +92,11 @@ export function TrajectoryStation({ dialogRef }: { dialogRef: RefObject<HTMLDial
           <button type="submit" className={styles.close}>Back to garage</button>
         </form>
       </header>
+
+      <p id="trajectory-station-description" className={styles.intro}>
+        <strong>Trajectory optimization turns a known track map into an optimized racing line for the full lap.</strong>{" "}
+        The planner uses the mapped cones to define the track boundaries and looks for a smoother line by minimizing curvature within them.
+      </p>
 
       <div className={styles.layout}>
         <figure className={styles.figure}>

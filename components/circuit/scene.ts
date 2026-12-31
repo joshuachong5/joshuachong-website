@@ -261,52 +261,114 @@ function localizationMonitor(anisotropy: number) {
   }, anisotropy);
 }
 
-function buildCalibrationBench(station: THREE.Group, anisotropy: number) {
-  const frame = paint(0x283941);
-  const mat = new THREE.Group();
-  mat.position.set(-0.22, 1.3, 0);
-  mat.rotation.z = 0.17;
-  station.add(mat);
-  box(station, frame, [0.2, 0.16, 2.12], [0.18, 1.255, 0]);
-  box(station, frame, [0.18, 0.05, 2.12], [-0.65, 1.2, 0]);
-  box(mat, frame, [calibration.depth, 0.06, calibration.width], [0, 0, 0]);
-  const surface = canvasPanel(calibration.width, calibration.depth, (context, width, height) => {
-    context.translate(width / 2, height / 2);
-    context.scale(width / calibration.width, height / calibration.depth);
-    drawCalibrationMat(context);
-  }, anisotropy);
-  surface.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-  surface.position.y = 0.032;
-  mat.add(surface);
+function buildLocalizationEquipment(station: THREE.Group) {
+  const rubber = paint(0x22292e);
+  const aluminum = paint(0xaebdc3, 0.45);
 
-  const { car, cone } = calibration;
-  const miniature = new THREE.Group();
-  miniature.position.set(car.forward, 0.034, car.across);
-  miniature.rotation.y = car.heading;
-  mat.add(miniature);
-  const body = paint(new THREE.Color(calibration.carColor).getHex(), 0.5);
-  const tires = paint(0x171d24);
-  box(miniature, body, [0.48, 0.09, 0.17], [0.01, 0.078, 0]);
-  box(miniature, body, [0.07, 0.034, 0.36], [0.265, 0.063, 0]);
-  box(miniature, body, [0.07, 0.034, 0.28], [-0.235, 0.126, 0]);
-  box(miniature, frame, [0.16, 0.032, 0.116], [-0.025, 0.132, 0]);
-  const wheelGeometry = new THREE.CylinderGeometry(0.065, 0.065, 0.092, 12);
-  for (const x of [-0.165, 0.185]) {
-    for (const z of [-0.14, 0.14]) {
-      const wheel = new THREE.Mesh(wheelGeometry, tires);
-      wheel.rotation.x = Math.PI / 2;
-      wheel.position.set(x, 0.065, z);
-      miniature.add(wheel);
-    }
+  const wheelStack = new THREE.Group();
+  wheelStack.position.set(-1.02, 0.04, 1.58);
+  station.add(wheelStack);
+  const tireProfile = [
+    [0.205, 0], [0.278, 0.007], [0.311, 0.03],
+    [0.323, 0.062], [0.323, 0.14], [0.311, 0.172],
+    [0.278, 0.195], [0.205, 0.202], [0.205, 0],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height));
+  const tireGeometry = new THREE.LatheGeometry(tireProfile, 36);
+  const rimGeometry = new THREE.RingGeometry(0.178, 0.211, 36);
+  const hubGeometry = new THREE.CylinderGeometry(0.063, 0.063, 0.03, 16);
+  for (const height of [0, 0.202, 0.404]) {
+    const tire = new THREE.Mesh(tireGeometry, rubber);
+    tire.position.y = height;
+    wheelStack.add(tire);
+    const rim = new THREE.Mesh(rimGeometry, aluminum);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = height + 0.188;
+    wheelStack.add(rim);
+  }
+  const hub = new THREE.Mesh(hubGeometry, aluminum);
+  hub.position.y = 0.568;
+  wheelStack.add(hub);
+  for (let spoke = 0; spoke < 6; spoke += 1) {
+    const angle = spoke * Math.PI / 3;
+    const bar = box(wheelStack, aluminum, [0.145, 0.032, 0.033], [0.114 * Math.cos(angle), 0.565, -0.114 * Math.sin(angle)]);
+    bar.rotation.y = angle;
   }
 
-  box(mat, tires, [0.24, 0.027, 0.24], [cone.forward, 0.046, cone.across]);
-  const marker = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.018, 0.10, 0.24, 12),
-    paint(new THREE.Color(calibration.coneColor).getHex()),
-  );
-  marker.position.set(cone.forward, 0.1795, cone.across);
-  mat.add(marker);
+  const lidar = new THREE.Group();
+  lidar.position.set(-0.34, 1.175, -0.42);
+  lidar.rotation.y = -Math.PI / 6;
+  station.add(lidar);
+
+  const height = 0.255;
+  const halfWidth = 0.37;
+  const frontRake = 0.043;
+  const lensSegments = 20;
+  const frontEdge = Array.from({ length: lensSegments + 1 }, (_, index) => {
+    const across = 2 * index / lensSegments - 1;
+    return new THREE.Vector2(-0.28 + 0.075 * across * across, across * halfWidth);
+  });
+  const footprint = new THREE.Shape([
+    ...frontEdge,
+    new THREE.Vector2(0.24, halfWidth),
+    new THREE.Vector2(0.24, -halfWidth),
+  ]);
+  const shell = new THREE.ExtrudeGeometry(footprint, { depth: height, bevelEnabled: false });
+  const shellVertices = shell.getAttribute("position");
+  for (let index = 0; index < shellVertices.count; index += 1) {
+    const x = shellVertices.getX(index);
+    const depth = shellVertices.getZ(index);
+    if (x < 0) shellVertices.setX(index, x - frontRake * depth / height);
+  }
+  shell.computeVertexNormals();
+  shell.rotateX(Math.PI / 2);
+  shell.translate(0, height, 0);
+  lidar.add(new THREE.Mesh(shell, [paint(0x858b8d, 0.46), paint(0x373d42, 0.52)]));
+
+  const lensVertices: number[] = [];
+  const lensTriangles: number[] = [];
+  frontEdge.forEach(({ x, y: z }, index) => {
+    // The smoked window follows the curved nose and leans back toward the lid.
+    lensVertices.push(x - frontRake - 0.005, 0.005, z, x - 0.005, height - 0.006, z);
+    if (index === lensSegments) return;
+    const vertex = index * 2;
+    lensTriangles.push(vertex, vertex + 2, vertex + 1, vertex + 1, vertex + 2, vertex + 3);
+  });
+  const lens = new THREE.BufferGeometry();
+  lens.setAttribute("position", new THREE.Float32BufferAttribute(lensVertices, 3));
+  lens.setIndex(lensTriangles);
+  lens.computeVertexNormals();
+  lidar.add(new THREE.Mesh(lens, new THREE.MeshPhysicalMaterial({
+    color: 0x111417,
+    roughness: 0.22,
+    clearcoat: 0.7,
+  })));
+  box(lidar, rubber, [0.085, 0.16, 0.035], [0.157, 0.088, halfWidth]);
+
+  const gps = new THREE.Group();
+  gps.position.set(-0.44, 1.175, 0.87);
+  station.add(gps);
+  const antennaBase = new THREE.Mesh(new THREE.CylinderGeometry(0.183, 0.19, 0.034, 32), rubber);
+  antennaBase.position.y = 0.017;
+  const antennaProfile = [
+    [0, 0.034], [0.176, 0.034], [0.176, 0.065], [0.159, 0.103],
+    [0.126, 0.123], [0.07, 0.132], [0, 0.132],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height));
+  const antennaCover = new THREE.Mesh(new THREE.LatheGeometry(antennaProfile, 32), paint(0xe4e6df, 0.56));
+  gps.add(antennaBase, antennaCover);
+
+  const coax = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.17, 0.024, 0),
+    new THREE.Vector3(0.25, 0.016, -0.022),
+    new THREE.Vector3(0.33, 0.016, -0.1),
+    new THREE.Vector3(0.32, 0.016, -0.25),
+    new THREE.Vector3(0.19, 0.016, -0.29),
+    new THREE.Vector3(0.125, 0.016, -0.24),
+  ]);
+  gps.add(new THREE.Mesh(new THREE.TubeGeometry(coax, 20, 0.012, 6), rubber));
+  const connector = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.065, 12), aluminum);
+  connector.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), coax.getTangent(1));
+  connector.position.copy(coax.getPoint(1));
+  gps.add(connector);
 }
 
 function buildSlamEquipment(station: THREE.Group, coneGeometry: THREE.CylinderGeometry, coneMaterial: THREE.Material) {
@@ -664,13 +726,14 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
       box(station, floorTeal, [0.065, 0.013, 2.75], [-1.58, 0.048, 0]);
       for (const side of [-1, 1]) {
         box(station, floorTeal, [1.8, 0.013, 0.065], [-0.71, 0.048, side * 1.35]);
+        for (const depth of [-0.65, 0.27]) {
+          box(station, doorTrack, [0.15, 1.045, 0.15], [depth, 0.5625, side * 0.98]);
+        }
       }
       box(station, roof, [1.38, 0.11, 2.55], [-0.19, 1.12, 0]);
-      box(station, wallBase, [0.96, 1.06, 0.66], [-0.19, 0.57, 0.86]);
-      box(station, doorTrack, [1.04, 1.06, 0.11], [-0.19, 0.57, -0.95]);
       box(station, fascia, [0.16, 1.28, 2.63], [0.4, 2.2, 0]);
       mountPanel(station, panel, 0.31, 2.2);
-      buildCalibrationBench(station, signAnisotropy);
+      buildLocalizationEquipment(station);
     } else if (project.id === "slam") {
       panel.scale.y = 2.06 / 2.21;
       box(station, slat, [0.13, 2.17, 2.64], [0.12, 2.33, 0]);
