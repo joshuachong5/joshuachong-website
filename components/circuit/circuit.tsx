@@ -41,6 +41,10 @@ const approachTitles = {
     title: circuitStops.math.label,
     description: "I qualified for AIME three times and competed with the NYC Math Team.",
   },
+  hobbies: {
+    title: circuitStops.hobbies.label,
+    description: "Under construction",
+  },
 };
 
 function scrollRange(run: HTMLElement, stage: HTMLElement) {
@@ -269,7 +273,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   function visitStop(id: CircuitStopId) {
     if (destinationView.current === id || pendingDestination.current === id) return;
     const instant = window.matchMedia(reducedMotionQuery).matches;
-    if (view === "unavailable") {
+    if (view === "unavailable" && id !== "hobbies") {
       jump(circuitStops[id].stop);
       if (id === "math") mathDialog.current?.showModal();
     } else if (!destinationView.current && !pendingDestination.current && isNearStop(position.current, id)) {
@@ -317,6 +321,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       chess: "Visit chess plaza",
       research: "Visit research stop",
       math: "Visit math stop",
+      hobbies: "Visit Off the Track",
     }[currentStop];
     onAction = () => visitStop(currentStop);
   } else if (ending) {
@@ -379,12 +384,19 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
         ))}
 
         {openStop === "research" && (
-          <div className={`${styles.approachTitle} ${styles.researchIntro}`} data-visible="true">
+          <div className={`${styles.approachTitle} ${styles.stopIntro}`} data-visible="true">
             <h2>Technology Ethics</h2>
             <p>
               As AI and immersive technologies advance, it’s worth asking who can use them safely, what data they collect,
               and who gets to decide how that data is used. Select either poster to see what I found in my research.
             </p>
+          </div>
+        )}
+
+        {openStop === "hobbies" && (
+          <div className={`${styles.approachTitle} ${styles.stopIntro}`} data-visible="true">
+            <h2>{circuitStops.hobbies.label}</h2>
+            <p>Section in progress</p>
           </div>
         )}
 

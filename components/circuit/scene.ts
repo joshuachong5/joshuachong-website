@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { buildChessPlaza } from "./chess-plaza";
+import { buildHobbiesStop } from "./hobbies-stop";
 import { buildManhattanSkyline } from "./manhattan-skyline";
 import { buildMathPavilion } from "./math-pavilion";
 import { buildResearchStop } from "./research-stop";
@@ -1483,6 +1484,8 @@ export function createCircuitScene(
   const chess = buildChessPlaza(scene);
   const research = buildResearchStop(scene, signAnisotropy);
   const math = buildMathPavilion(scene);
+  const hobbies = buildHobbiesStop(scene);
+  const pavilionViews = { research, math, hobbies };
   const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
 
@@ -1535,10 +1538,10 @@ export function createCircuitScene(
       lookAt.lerp(chess.focus, turn);
       const plazaFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.51 / camera.aspect)));
       fov = THREE.MathUtils.lerp(trackFov, plazaFov, approach);
-    } else if (destinationProgress > 0 && (destination === "math" || destination === "research")) {
+    } else if (destinationProgress > 0 && (destination === "math" || destination === "research" || destination === "hobbies")) {
       turn = THREE.MathUtils.smootherstep(destinationProgress, 0, 0.62);
       const approach = THREE.MathUtils.smootherstep(destinationProgress, 0.23, 1);
-      const exhibit = destination === "research" ? research : math;
+      const exhibit = pavilionViews[destination];
       camera.position.lerp(exhibit.camera, approach);
       lookAt.lerp(exhibit.focus, turn);
       const pavilionFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(0.49 / camera.aspect)));
