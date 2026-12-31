@@ -48,12 +48,18 @@ export const BACK_STRAIGHT_START = lastSegment.start;
 export const TRACK_HALF_WIDTH = 5.6;
 export const RACING_LINE_OFFSET = -0.705;
 
+const researchBay = TURN_TWO_START + 23;
+const finalStopSpacing = 46;
+const mathBay = researchBay + finalStopSpacing;
+const hobbiesBay = mathBay + finalStopSpacing;
+
 export const circuitStops = {
   cmr: { label: "Carnegie Mellon Racing", shortName: "CMR garage", interior: "Inside the garage", bay: 42, stop: 24, approachStart: 7 },
   vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 89, stop: 80, approachStart: 51 },
   chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 170, stop: 139, approachStart: 105 },
-  research: { label: "Research", shortName: "the research stop", interior: "Select a poster", bay: TURN_TWO_START + 23, stop: TURN_TWO_START + 12, approachStart: 177 },
-  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: BACK_STRAIGHT_START + 58, stop: BACK_STRAIGHT_START + 34, approachStart: BACK_STRAIGHT_START + 4 },
+  research: { label: "Research", shortName: "the research stop", interior: "Select a poster", bay: researchBay, stop: researchBay - 11, approachStart: 177 },
+  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: mathBay, stop: mathBay - 11, approachStart: mathBay - 32 },
+  hobbies: { label: "Off the Track", shortName: "the hobbies stop", interior: "Under construction", bay: hobbiesBay, stop: hobbiesBay - 11, approachStart: hobbiesBay - 32 },
 };
 
 export type CircuitStopId = keyof typeof circuitStops;

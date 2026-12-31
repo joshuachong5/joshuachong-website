@@ -2,25 +2,38 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
+import { CourseworkDialog } from "@/components/circuit/coursework-dialog";
 import { profile, socialLinks } from "@/data/site";
 import circuitStyles from "@/components/circuit/circuit.module.css";
 
 export function SiteHeader() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const courseworkDialog = useRef<HTMLDialogElement>(null);
 
   if (pathname === "/circuit") {
     return (
-      <header id="top" className={circuitStyles.header}>
-        <Link href="/" className={circuitStyles.wordmark} aria-label={`${profile.name} home`}>
-          {profile.name}
-        </Link>
-        <nav className={circuitStyles.headerLinks} aria-label="Main navigation">
-          <Link href="/#projects">Projects</Link>
-          <a href={socialLinks.resume}>Résumé</a>
-          <a href={socialLinks.email}>Contact <span aria-hidden="true">↗</span></a>
-        </nav>
-      </header>
+      <>
+        <header id="top" className={circuitStyles.header}>
+          <Link href="/" className={circuitStyles.wordmark} aria-label={`${profile.name} home`}>
+            {profile.name}
+          </Link>
+          <nav className={circuitStyles.headerLinks} aria-label="Main navigation">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-controls="cmu-coursework"
+              onClick={() => courseworkDialog.current?.showModal()}
+            >
+              Coursework
+            </button>
+            <a href={socialLinks.resume}>Résumé</a>
+            <a href={socialLinks.email}>Contact <span aria-hidden="true">↗</span></a>
+          </nav>
+        </header>
+        <CourseworkDialog dialogRef={courseworkDialog} />
+      </>
     );
   }
 
