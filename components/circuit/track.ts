@@ -60,7 +60,7 @@ export const circuitStops = {
   vex: { label: "Team 955R", shortName: "Team 955R", interior: "Competition field", bay: 122, stop: 113, approachStart: 58 },
   chess: { label: "Chess", shortName: "the chess plaza", interior: "Chess plaza", bay: 193, stop: 162, approachStart: 114 },
   research: { label: "Research", shortName: "the research stop", interior: "Select a poster", bay: researchBay, stop: researchBay - 11, approachStart: 179 },
-  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: mathBay, stop: mathBay - 21, approachStart: researchBay - 7 },
+  math: { label: "Competitive Math", shortName: "the math stop", interior: "Puzzle sculpture", bay: mathBay, stop: mathBay - 31, approachStart: researchBay - 7 },
   hobbies: { label: "Off the Track", shortName: "the hobbies stop", interior: "Under construction", bay: hobbiesBay, stop: hobbiesBay - 11, approachStart: mathBay - 18 },
 };
 

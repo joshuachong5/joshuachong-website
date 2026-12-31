@@ -1641,19 +1641,13 @@ export function createCircuitScene(
     onArrival: () => void;
   } | null = null;
   const chessPosition = new THREE.Vector3();
-  const { stop: chessStop, bay: chessBay } = circuitStops.chess;
+  let trackFov = camera.fov;
 
   function render() {
     const here = trackPoint(position, RACING_LINE_OFFSET);
     const { heading } = here;
     camera.position.set(here.x, 1.74, -here.y);
     lookAt.set(here.x + 13 * Math.sin(heading), 0.82, -here.y - 13 * Math.cos(heading));
-    // Use the field of view to fit the roadside plaza while the cockpit faces the track.
-    const approachToChess = THREE.MathUtils.smootherstep(position, chessStop - 36, chessStop - 7)
-      * (1 - THREE.MathUtils.smootherstep(position, chessStop + 7, chessBay));
-    const baseFov = camera.aspect < 0.8 ? 77 : 60;
-    const chessFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(0.5) / camera.aspect));
-    const trackFov = THREE.MathUtils.lerp(baseFov, Math.max(baseFov, chessFov), approachToChess);
     let fov = trackFov;
     let turn = 0;
 
@@ -1864,6 +1858,9 @@ export function createCircuitScene(
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     camera.aspect = width / height;
+    // Keep enough horizontal room on portrait screens with a fixed lens for the whole drive.
+    const portraitFov = THREE.MathUtils.radToDeg(2 * Math.atan(0.6 / camera.aspect));
+    trackFov = THREE.MathUtils.clamp(portraitFov, 60, 110);
     renderer.setSize(width, height, false);
     render();
   }

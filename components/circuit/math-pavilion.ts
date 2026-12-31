@@ -42,30 +42,73 @@ function buildPavilionForecourt(pavilion: THREE.Group) {
   }
 
   const planter = new THREE.Group();
-  planter.position.set(4.88, 0, 3.08);
+  planter.position.set(5.27, 0, 3.53);
   pavilion.add(planter);
   const soil = paint(0x414239);
-  box(planter, stone, [2.05, 0.27, 0.96], [0, 0.135, 0]);
-  box(planter, soil, [1.82, 0.02, 0.73], [0, 0.27, 0]);
+  box(planter, stone, [3.0, 0.27, 0.96], [0, 0.135, 0]);
+  box(planter, soil, [2.76, 0.02, 0.73], [0, 0.27, 0]);
   for (const side of [-1, 1]) {
-    box(planter, stone, [2.1, 0.065, 0.13], [0, 0.298, side * 0.43]);
-    box(planter, stone, [0.13, 0.065, 0.73], [side * 0.96, 0.298, 0]);
+    box(planter, stone, [3.05, 0.065, 0.13], [0, 0.298, side * 0.43]);
+    box(planter, stone, [0.13, 0.065, 0.73], [side * 1.46, 0.298, 0]);
   }
 
   const foliage = new THREE.IcosahedronGeometry(1, 1);
   const greens = [paint(0x516944), paint(0x6f8053), paint(0x607349)];
   for (const [index, x, z, spread, height] of [
-    [0, -0.64, 0.03, 0.24, 0.18],
-    [1, -0.34, -0.13, 0.28, 0.23],
+    [0, -1.08, 0.03, 0.27, 0.18],
+    [1, -0.71, -0.13, 0.28, 0.23],
     [2, 0.02, 0.12, 0.27, 0.19],
     [0, 0.34, -0.07, 0.31, 0.24],
-    [1, 0.67, 0.11, 0.21, 0.15],
+    [1, 0.93, 0.11, 0.25, 0.15],
   ]) {
     const shrub = new THREE.Mesh(foliage, greens[index]);
     shrub.position.set(x, 0.32, z);
     shrub.scale.set(spread, height, spread * 0.78);
     shrub.rotation.y = x * 2;
     planter.add(shrub);
+  }
+
+  const blades: number[] = [];
+  for (const [x, z, height] of [[-1.19, -0.14, 0.34], [-0.36, 0.13, 0.41], [0.61, -0.11, 0.39], [1.19, -0.1, 0.33]]) {
+    for (let blade = 0; blade < 9; blade += 1) {
+      const angle = blade * 2.4;
+      const dx = Math.cos(angle);
+      const dz = Math.sin(angle);
+      const reach = 0.08 + (blade % 4) * 0.03;
+      blades.push(x + dz * 0.022, 0.28, z - dx * 0.022,
+        x - dz * 0.022, 0.28, z + dx * 0.022,
+        x + dx * reach, 0.28 + height * (0.67 + (blade % 3) * 0.16), z + dz * reach);
+    }
+  }
+  const grass = new THREE.BufferGeometry();
+  grass.setAttribute("position", new THREE.Float32BufferAttribute(blades, 3));
+  grass.computeVertexNormals();
+  planter.add(new THREE.Mesh(grass, new THREE.MeshStandardMaterial({
+    color: 0xaaa16b,
+    side: THREE.DoubleSide,
+    roughness: 1,
+  })));
+
+  // The tree sits in the back corner by the bench, outside the approach.
+  const tree = new THREE.Group();
+  tree.position.set(6.45, 0, -5.04);
+  pavilion.add(tree);
+  const mulch = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.58, 0.09, 12), soil);
+  mulch.position.y = 0.01;
+  tree.add(mulch);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.105, 1.9, 8), paint(0x675240));
+  trunk.position.set(0, 0.98, 0);
+  trunk.rotation.z = -0.09;
+  tree.add(trunk);
+  for (const [index, x, y, z, width, height] of [
+    [0, -0.35, 1.98, 0.06, 0.67, 0.66],
+    [1, 0.19, 2.46, -0.16, 0.72, 0.79],
+    [2, 0.46, 2.04, 0.15, 0.62, 0.61],
+  ]) {
+    const crown = new THREE.Mesh(foliage, greens[index]);
+    crown.position.set(x, y, z);
+    crown.scale.set(width, height, width * 0.88);
+    tree.add(crown);
   }
 }
 
