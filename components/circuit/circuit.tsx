@@ -21,6 +21,15 @@ import styles from "./circuit.module.css";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 const circuitSize = { "--track-length": TRACK_LENGTH } as CSSProperties;
+const visitLabels = {
+  cmr: "Visit CMR garage",
+  vex: "Visit VEX field",
+  chess: "Visit chess plaza",
+  research: "Visit research stop",
+  math: "Visit math stop",
+  hobbies: "Visit Off the Track",
+} satisfies Record<CircuitStopId, string>;
+
 const approachTitles = {
   cmr: {
     title: circuitStops.cmr.label,
@@ -65,7 +74,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   const run = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const trackAction = useRef<HTMLButtonElement>(null);
+  const returnAction = useRef<HTMLButtonElement>(null);
   const trajectoryDialog = useRef<HTMLDialogElement>(null);
   const localizationDialog = useRef<HTMLDialogElement>(null);
   const slamDialog = useRef<HTMLDialogElement>(null);
@@ -227,7 +236,7 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
   }, [cancelVisit]);
 
   useEffect(() => {
-    if (openStop) trackAction.current?.focus({ preventScroll: true });
+    if (openStop) returnAction.current?.focus({ preventScroll: true });
   }, [openStop]);
 
   function lookIntoStop(id: CircuitStopId | null) {
@@ -305,32 +314,6 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
     }
   }
 
-  let actionLabel: string | undefined;
-  let onAction: (() => void) | undefined;
-  let actionIcon: "upRight" | "back" = "upRight";
-  if (openStop) {
-    actionLabel = "Back to track";
-    actionIcon = "back";
-    onAction = returnToTrack;
-  } else if (starting) {
-    actionLabel = "Visit CMR garage";
-    onAction = () => visitStop("cmr");
-  } else if (currentStop && view === "ready") {
-    actionLabel = {
-      cmr: "Visit CMR garage",
-      vex: "Visit VEX field",
-      chess: "Visit chess plaza",
-      research: "Visit research stop",
-      math: "Visit math stop",
-      hobbies: "Visit Off the Track",
-    }[currentStop];
-    onAction = () => visitStop(currentStop);
-  } else if (ending) {
-    actionLabel = "Back to start";
-    actionIcon = "back";
-    onAction = () => jump(0);
-  }
-
   return (
     <main
       ref={run}
@@ -381,8 +364,17 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
           <div key={id} className={styles.approachTitle} data-visible={approachStop === id} aria-hidden={approachStop !== id}>
             <h2>{approachTitles[id].title}</h2>
             <p>{approachTitles[id].description}</p>
+            {approachStop === id && !pendingStop && view === "ready" && (
+              <button type="button" className={`${styles.action} ${styles.bannerAction}`} onClick={() => visitStop(id)}>
+                {visitLabels[id]} <ArrowIcon />
+              </button>
+            )}
           </div>
         ))}
+
+        {openStop === "cmr" && (
+          <p className={styles.garageHint}>Click a project station to learn more about what I’ve done.</p>
+        )}
 
         {openStop === "research" && (
           <div className={`${styles.approachTitle} ${styles.stopIntro}`} data-visible="true">
@@ -550,9 +542,9 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
                 Open math exhibit <ArrowIcon />
               </button>
             )}
-            {actionLabel && !pendingStop && (
-              <button ref={trackAction} type="button" className={styles.action} onClick={onAction}>
-                {actionLabel} <ArrowIcon direction={actionIcon} />
+            {(openStop || ending) && !pendingStop && (
+              <button ref={returnAction} type="button" className={styles.action} onClick={openStop ? returnToTrack : () => jump(0)}>
+                {openStop ? "Back to track" : "Back to start"} <ArrowIcon direction="back" />
               </button>
             )}
           </div>

@@ -209,6 +209,25 @@
   max-width: 39rem;
 }
 
+.garageHint {
+  position: absolute;
+  inset: clamp(1rem, 3vh, 1.8rem) var(--side) auto;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--side));
+  margin-inline: auto;
+  padding: 0.55rem 1.1rem 0.65rem;
+  border: 1px solid #64768a;
+  border-top: 2px solid var(--blue);
+  border-radius: 0.45rem;
+  background: #15202c;
+  color: var(--light);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
 .summary {
   max-width: 33rem;
   color: #f2f6fa;
@@ -396,6 +415,17 @@
 .action:hover {
   background: #ffda9c;
 }
+
+.bannerAction {
+  margin-top: 0.85rem;
+  border: 1px solid #64768a;
+  background: #15202ce8;
+  color: var(--light);
+  pointer-events: auto;
+}
+
+.bannerAction:hover { background: #253647; }
+.bannerAction svg { color: var(--blue); }
 
 .exhibitAction {
   position: absolute;

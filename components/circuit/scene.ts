@@ -10,11 +10,21 @@ import { buildVexRobot } from "./vex-robot";
 import { blueCornerRings, blueGoalRings, blueStackBases, goalDropDuration, goalFlipDuration, intakeDepth, skillsGoals, skillsRedRings, vexGoalPose, vexGoalRuns, vexHang, vexHangPitch, vexIntakeTime, vexPose, vexRingRadius, vexRingTransfers, vexRobotScale } from "./vex-run";
 import silverstone from "@/data/silverstone-lines.json";
 import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
-import { BACK_STRAIGHT_START, circuitStops, leadershipColumns, PIT_STRAIGHT_END, projectStations, RACING_LINE_OFFSET, TRACK_APRON_LEFT, TRACK_HALF_WIDTH, TRACK_LENGTH, TRACK_RUNOFF_END, TURN_TWO_START, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { BACK_STRAIGHT_START, circuitStopIds, circuitStops, leadershipColumns, PIT_STRAIGHT_END, projectStations, RACING_LINE_OFFSET, TRACK_APRON_LEFT, TRACK_HALF_WIDTH, TRACK_LENGTH, TRACK_RUNOFF_END, TURN_TWO_START, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
 
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
 const GARAGE_WIDTH = 15.6;
+
+// Clickable volumes extend around each stop while leaving the racing lane clear.
+const stopRegions = {
+  cmr: { left: 7.2, right: 24.5, length: 20, height: 6 },
+  vex: { left: 7.2, right: 27, length: 20, height: 7 },
+  chess: { left: -28, right: -7.5, length: 22, height: 6 },
+  research: { left: 6.6, right: 20, length: 20, height: 4.8 },
+  math: { left: 6.6, right: 18.5, length: 16, height: 4.5 },
+  hobbies: { left: 7.2, right: 24, length: 20, height: 4.8 },
+} satisfies Record<CircuitStopId, { left: number; right: number; length: number; height: number }>;
 
 function ribbon(parent: THREE.Object3D, material: THREE.Material, from: number, to: number, left: number, right: number, height: number) {
   const sections = Math.ceil((to - from) / 1.8);
@@ -505,6 +515,53 @@ function attachStationTitle(panel: StationPanel, project: (typeof projectStation
   return title;
 }
 
+function buildGarageFrontage(garage: THREE.Group, raceRed: THREE.Material) {
+  const steel = paint(0x38434b, 0.56);
+  const plinth = paint(0x807d73);
+  const panels = [paint(0x8c9aa0, 0.62), paint(0x96a3a8, 0.65), paint(0x859398, 0.64)];
+  const joints = paint(0x9b978b);
+  const bayPaint = paint(0xe0cdb0);
+  const reflector = paint(0xf2dfb6, 0.4);
+  const halfWidth = GARAGE_WIDTH / 2;
+  const panelStep = GARAGE_DEPTH / 6;
+  const bollardGeometry = new THREE.CylinderGeometry(0.115, 0.14, 0.78, 12);
+  const bandGeometry = new THREE.CylinderGeometry(0.118, 0.123, 0.11, 12);
+
+  for (const side of [-1, 1]) {
+    // The gaps between the steel panels reveal the recessed backing.
+    box(garage, steel, [GARAGE_DEPTH, 2.57, 0.065], [GARAGE_DEPTH / 2, 2.19, side * (halfWidth + 0.025)]);
+    for (let panel = 0; panel < 6; panel += 1) {
+      const x = (panel + 0.5) * panelStep;
+      box(garage, panels[panel % panels.length], [panelStep - 0.055, 2.48, 0.075], [x, 2.18, side * (halfWidth + 0.085)]);
+    }
+    box(garage, plinth, [GARAGE_DEPTH + 0.17, 0.86, 0.16], [GARAGE_DEPTH / 2, 0.42, side * (halfWidth + 0.06)]);
+    box(garage, steel, [GARAGE_DEPTH + 0.18, 0.075, 0.18], [GARAGE_DEPTH / 2, 0.88, side * (halfWidth + 0.06)]);
+    box(garage, steel, [0.23, 3.48, 0.23], [0.02, 1.74, side * (halfWidth + 0.05)]);
+    box(garage, raceRed, [GARAGE_DEPTH + 1.42, 0.085, 0.19], [5.27, 3.49, side * (halfWidth + 0.07)]);
+
+    box(garage, steel, [0.24, 3.34, 0.25], [-0.49, 1.67, side * 6.37]);
+    const bollard = new THREE.Mesh(bollardGeometry, steel);
+    bollard.position.set(-1.48, 0.37, side * 6.52);
+    const band = new THREE.Mesh(bandGeometry, reflector);
+    band.position.set(-1.48, 0.65, side * 6.52);
+    garage.add(bollard, band);
+    box(garage, steel, [0.34, 0.045, 0.34], [-1.48, 0.005, side * 6.52]);
+
+    // The bay outline starts at the shoulder and leads into the recess.
+    box(garage, bayPaint, [3.99, 0.007, 0.09], [-1.31, -0.015, side * 5.98]);
+    box(garage, bayPaint, [0.09, 0.007, 0.9], [-3.26, -0.015, side * 5.57]);
+    box(garage, joints, [15.8, 0.004, 0.028], [4.65, -0.017, side * 8.8]);
+  }
+
+  box(garage, joints, [0.027, 0.004, 24.8], [-2.39, -0.017, 0]);
+  box(garage, steel, [0.23, 0.23, 13.0], [-0.49, 3.34, 0]);
+  const strip = new THREE.MeshBasicMaterial({ color: 0xffddaa, toneMapped: false });
+  box(garage, strip, [0.11, 0.034, 9.9], [-0.25, 3.29, 0]);
+  const thresholdLight = new THREE.PointLight(0xffd3a0, 17, 5);
+  thresholdLight.position.set(-0.42, 3.16, 0);
+  garage.add(thresholdLight);
+}
+
 function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   const wall = paint(0xaab2b1);
   const roof = paint(0x434e58);
@@ -534,6 +591,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   box(garage, roof, [12.9, 0.27, GARAGE_WIDTH + 0.8], [5.4, 4.59, 0]);
   box(garage, fascia, [0.65, 1.16, GARAGE_WIDTH + 0.48], [-0.66, 4.03, 0]);
   box(garage, raceRed, [0.08, 0.085, GARAGE_WIDTH + 0.48], [-1.02, 3.49, 0]);
+  buildGarageFrontage(garage, raceRed);
   box(interior, concrete, [GARAGE_DEPTH + 0.2, 0.08, GARAGE_WIDTH], [GARAGE_DEPTH / 2, 0, 0]);
   box(interior, innerWall, [0.25, 4.05, GARAGE_WIDTH], [GARAGE_DEPTH, 2.02, 0]);
   box(interior, wallBase, [0.025, 0.55, 12.8], [GARAGE_DEPTH - 0.14, 0.31, 0]);
@@ -541,7 +599,6 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   for (const side of [-1, 1]) {
     box(garage, wall, [GARAGE_DEPTH, 4.05, 1.45], [GARAGE_DEPTH / 2, 2.02, side * 7.075]);
     box(garage, fascia, [GARAGE_DEPTH + 0.78, 0.56, 0.19], [5.24, 4.27, side * 7.8]);
-    box(garage, raceRed, [GARAGE_DEPTH + 1.42, 0.085, 0.08], [5.27, 3.49, side * 7.84]);
     box(interior, wallBase, [GARAGE_DEPTH, 0.55, 0.025], [GARAGE_DEPTH / 2, 0.31, side * 6.34]);
     box(garage, wall, [0.64, 4.15, 1.55], [0.36, 2.05, side * 7.025]);
     box(garage, columns, [2.2, 3.43, 0.42], [0.47, 1.7, side * 6.4]);
@@ -558,7 +615,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   const door = new THREE.Group();
   door.position.set(1.36, 3.3, 0);
   garage.add(door);
-  const doorFace = box(door, doorPaint, [0.14, 3.23, 12.46], [0.11, -1.61, 0]);
+  box(door, doorPaint, [0.14, 3.23, 12.46], [0.11, -1.61, 0]);
   for (let row = 0; row < 13; row += 1) {
     box(door, slat, [0.055, 0.072, 12.3], [0.026, -3 + row * 0.238, 0]);
   }
@@ -640,7 +697,7 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
     }
   });
 
-  return { door, hotspots: [doorFace], screens, titles };
+  return { door, screens, titles };
 }
 
 function buildVexCompetition(scene: THREE.Scene, anisotropy: number) {
@@ -1486,6 +1543,17 @@ export function createCircuitScene(
   const math = buildMathPavilion(scene);
   const hobbies = buildHobbiesStop(scene);
   const pavilionViews = { research, math, hobbies };
+  const stopByRegion = new Map<THREE.Object3D, CircuitStopId>();
+  const regionMaterial = new THREE.MeshBasicMaterial();
+  const clickRegions = circuitStopIds.map((id) => {
+    const { left, right, length, height } = stopRegions[id];
+    const { x, y, heading } = trackPoint(circuitStops[id].bay, (left + right) / 2);
+    const region = box(scene, regionMaterial, [right - left, height, length], [x, height / 2, -y]);
+    region.rotation.y = -heading;
+    region.visible = false;
+    stopByRegion.set(region, id);
+    return region;
+  });
   const updateSky = buildManhattanSkyline(scene);
   const cockpit = buildCockpit(camera);
 
@@ -1734,11 +1802,12 @@ export function createCircuitScene(
   observer.observe(canvas);
   resize();
 
-  function hits(clientX: number, clientY: number, targets: THREE.Mesh[]) {
+  function hitDestination(clientX: number, clientY: number): CircuitStopId | null {
     const { left, top, width, height } = canvas.getBoundingClientRect();
     pointer.set((clientX - left) / width * 2 - 1, 1 - (clientY - top) / height * 2);
     ray.setFromCamera(pointer, camera);
-    return ray.intersectObjects(targets, false).length > 0;
+    const [hit] = ray.intersectObjects(clickRegions, false);
+    return hit ? stopByRegion.get(hit.object) ?? null : null;
   }
 
   return {
@@ -1774,11 +1843,7 @@ export function createCircuitScene(
       competition.setRun(replayActive ? time : null);
       render();
     },
-    hitDestination(clientX: number, clientY: number): CircuitStopId | null {
-      if (hits(clientX, clientY, garage.hotspots)) return "cmr";
-      if (hits(clientX, clientY, research.hotspots)) return "research";
-      return null;
-    },
+    hitDestination,
     destroy() {
       pause();
       observer.disconnect();

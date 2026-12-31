@@ -396,6 +396,5 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
     camera: plaza.localToWorld(new THREE.Vector3(-2.2, 2.16, 0.95)),
     focus: display.localToWorld(new THREE.Vector3(0, 1.7, 0)),
     posters,
-    hotspots: posters.map(({ mesh }) => mesh),
   };
 }
