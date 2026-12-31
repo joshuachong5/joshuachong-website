@@ -44,9 +44,11 @@ for (const { label, length, turn } of route) {
 
 const lastSegment = segments[segments.length - 1];
 export const TRACK_LENGTH = lastSegment.end;
+export const TRACK_RUNOFF_END = TRACK_LENGTH + 28;
 export const TURN_TWO_START = segments[segments.length - 2].start;
 export const BACK_STRAIGHT_START = lastSegment.start;
 export const TRACK_HALF_WIDTH = 5.6;
+export const TRACK_APRON_LEFT = -7.4;
 export const RACING_LINE_OFFSET = -0.705;
 
 const researchBay = TURN_TWO_START + 23;

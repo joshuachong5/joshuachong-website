@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TRACK_APRON_LEFT, TRACK_RUNOFF_END, trackPoint } from "./track";
 
 type Block = {
   x: number;
@@ -108,8 +109,12 @@ export function buildManhattanSkyline(scene: THREE.Scene) {
   buildSky(scene, daylight, night);
   const skyline = new THREE.Group();
   skyline.name = "manhattan-skyline";
-  skyline.position.set(10, 0, -150);
   skyline.scale.set(1, 1.18, 1.06);
+  // Keep the land on the circuit side of the river beyond the back-straight runoff.
+  const runoffEdge = trackPoint(TRACK_RUNOFF_END, TRACK_APRON_LEFT);
+  const shorelineZ = -runoffEdge.y - 24;
+  const waterfrontZ = Math.min(-150, shorelineZ - circuitQuay * skyline.scale.z);
+  skyline.position.set(10, 0, waterfrontZ);
   scene.add(skyline);
 
   const blocks: Block[] = [];

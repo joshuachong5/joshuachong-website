@@ -10,7 +10,7 @@ import { buildVexRobot } from "./vex-robot";
 import { blueCornerRings, blueGoalRings, blueStackBases, goalDropDuration, goalFlipDuration, intakeDepth, skillsGoals, skillsRedRings, vexGoalPose, vexGoalRuns, vexHang, vexHangPitch, vexIntakeTime, vexPose, vexRingRadius, vexRingTransfers, vexRobotScale } from "./vex-run";
 import silverstone from "@/data/silverstone-lines.json";
 import { drawSlamDemo, slamColors, slamPlotHeight, slamPlotWidth } from "./slam-demo";
-import { BACK_STRAIGHT_START, circuitStops, leadershipColumns, PIT_STRAIGHT_END, projectStations, RACING_LINE_OFFSET, TRACK_HALF_WIDTH, TRACK_LENGTH, TURN_TWO_START, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
+import { BACK_STRAIGHT_START, circuitStops, leadershipColumns, PIT_STRAIGHT_END, projectStations, RACING_LINE_OFFSET, TRACK_APRON_LEFT, TRACK_HALF_WIDTH, TRACK_LENGTH, TRACK_RUNOFF_END, TURN_TWO_START, trackPoint, type CircuitExhibitId, type CircuitStopId } from "./track";
 
 const GARAGE_FRONT = 10.75;
 const GARAGE_DEPTH = 11.1;
@@ -40,7 +40,7 @@ function ribbon(parent: THREE.Object3D, material: THREE.Material, from: number, 
 }
 
 function buildRoad(scene: THREE.Scene) {
-  const end = TRACK_LENGTH + 28;
+  const end = TRACK_RUNOFF_END;
   const asphalt = paint(0x383f48);
   const apron = paint(0x696e6c);
   const concrete = paint(0xd9d4be);
@@ -50,7 +50,7 @@ function buildRoad(scene: THREE.Scene) {
   const guideEdge = new THREE.MeshBasicMaterial({ color: 0x205a9d });
 
   box(scene, paint(0x414a51), [2500, 0.2, 1270], [0, -0.13, -40]);
-  ribbon(scene, apron, -20, end, -7.4, 9.7, 0);
+  ribbon(scene, apron, -20, end, TRACK_APRON_LEFT, 9.7, 0);
   ribbon(scene, asphalt, -20, end, -TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.014);
   ribbon(scene, white, -20, end, -5.22, -5.11, 0.024);
   ribbon(scene, white, -20, end, 5.11, 5.22, 0.024);

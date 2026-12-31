@@ -32,7 +32,7 @@ const approachTitles = {
   },
   chess: {
     title: circuitStops.chess.label,
-    description: "I played competitively from ages 5 to 13. Chess taught me to think several moves ahead, and I later wrote my own C++ engine.",
+    description: "I played competitively from ages 5 to 13. Chess taught me to analyze problems logically and plan strategically. I later wrote my own C++ engine.",
   },
   research: {
     title: "Research · Technology Ethics",
