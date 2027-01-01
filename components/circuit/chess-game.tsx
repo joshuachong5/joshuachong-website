@@ -1,11 +1,12 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChessPiece } from "./chess-piece";
 import styles from "./chess-exhibit.module.css";
 
 const files = "abcdefgh";
 const whiteSquares = Array.from({ length: 64 }, (_, index) => `${files[index % 8]}${8 - Math.floor(index / 8)}` as Square);
 const blackSquares = [...whiteSquares].reverse();
-const symbols = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
 const names = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 const promotions = ["q", "r", "b", "n"] as const;
 
@@ -16,11 +17,13 @@ function positionFrom(moves: string[]) {
 }
 
 function gameResult(game: Chess, playerColor: Color) {
-  if (game.isCheckmate()) return game.turn() !== playerColor ? "Checkmate. You won." : "Checkmate. The engine won.";
-  if (game.isStalemate()) return "Draw by stalemate.";
-  if (game.isThreefoldRepetition()) return "Draw by threefold repetition.";
-  if (game.isInsufficientMaterial()) return "Draw by insufficient material.";
-  if (game.isDrawByFiftyMoves()) return "Draw by the fifty-move rule.";
+  if (game.isCheckmate()) {
+    return { title: game.turn() !== playerColor ? "You win" : "Engine wins", reason: "Checkmate." };
+  }
+  if (game.isStalemate()) return { title: "Draw", reason: "Stalemate." };
+  if (game.isThreefoldRepetition()) return { title: "Draw", reason: "Threefold repetition." };
+  if (game.isInsufficientMaterial()) return { title: "Draw", reason: "Insufficient material." };
+  if (game.isDrawByFiftyMoves()) return { title: "Draw", reason: "Fifty-move rule." };
 }
 
 type EngineReply = { id: number; move?: string; error?: boolean };
@@ -36,9 +39,11 @@ export function ChessGame({ active }: { active: boolean }) {
   const sequence = useRef(0);
   const buttons = useRef(new Map<Square, HTMLButtonElement>());
   const promotionControl = useRef<HTMLButtonElement>(null);
+  const statusMessage = useRef<HTMLParagraphElement>(null);
 
   const game = useMemo(() => positionFrom(moves), [moves]);
   const result = gameResult(game, playerColor);
+  const finished = Boolean(result);
   const engineTurn = game.turn() !== playerColor;
   const squares = playerColor === "w" ? whiteSquares : blackSquares;
   const targets = selected ? game.moves({ square: selected, verbose: true }) : [];
@@ -55,7 +60,7 @@ export function ChessGame({ active }: { active: boolean }) {
   }, [active]);
 
   useEffect(() => {
-    if (!active || !engineTurn || result || engineError) return;
+    if (!active || !engineTurn || finished || engineError) return;
 
     const id = ++sequence.current;
     const legalMoves = game.moves({ verbose: true }).map(({ lan }) => lan);
@@ -93,11 +98,15 @@ export function ChessGame({ active }: { active: boolean }) {
       engine.removeEventListener("message", receive);
       engine.removeEventListener("error", fail);
     };
-  }, [active, engineError, engineTurn, game, moves, result]);
+  }, [active, engineError, engineTurn, finished, game, moves]);
 
   useEffect(() => {
     if (promotion) promotionControl.current?.focus();
   }, [promotion]);
+
+  useEffect(() => {
+    if (finished) statusMessage.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [finished]);
 
   function resetGame(color: Color) {
     sequence.current += 1;
@@ -132,8 +141,8 @@ export function ChessGame({ active }: { active: boolean }) {
     }
   }
 
-  const status = result ?? (engineError ? "The engine couldn’t move. Start a new game to try again."
-    : engineTurn ? "Engine thinking…" : game.isCheck() ? "Your king is in check." : "Your move.");
+  const status = engineError ? "The engine couldn’t move. Start a new game to try again."
+    : engineTurn ? "Engine thinking…" : game.isCheck() ? "Your king is in check." : "Your move.";
 
   return (
     <section className={styles.game} aria-labelledby="chess-play-title">
@@ -189,7 +198,7 @@ export function ChessGame({ active }: { active: boolean }) {
             >
               {file === 0 && <span className={styles.rank} aria-hidden="true">{square[1]}</span>}
               {rank === 7 && <span className={styles.file} aria-hidden="true">{square[0]}</span>}
-              {piece && <span className={styles.piece} data-color={piece.color} aria-hidden="true">{symbols[piece.type]}</span>}
+              {piece && <ChessPiece type={piece.type} color={piece.color} />}
               {isTarget && !piece && <span className={styles.target} aria-hidden="true" />}
             </button>
           );
@@ -202,7 +211,7 @@ export function ChessGame({ active }: { active: boolean }) {
           {promotions.map((piece, index) => (
             <button key={piece} ref={index === 0 ? promotionControl : undefined} className={styles.control}
               aria-label={`Promote to ${names[piece]}`} type="button" onClick={() => play(promotion, piece)}>
-              <span aria-hidden="true">{symbols[piece]}</span>
+              <ChessPiece type={piece} color={playerColor} />
             </button>
           ))}
           <button type="button" className={styles.control} onClick={() => {
@@ -212,8 +221,11 @@ export function ChessGame({ active }: { active: boolean }) {
         </div>
       )}
       <div className={styles.gameFooter}>
-        <p role="status">{status}{lastNotation && !engineTurn ? ` Engine played ${lastNotation}.` : ""}</p>
-        <a href="https://github.com/joshuachong5/Chess-Engine" target="_blank" rel="noreferrer">Engine source ↗</a>
+        <p ref={statusMessage} role="status" aria-atomic="true" data-result={finished || undefined}>
+          {result ? <><strong>{result.title}</strong><span>{result.reason}</span></>
+            : <>{status}{lastNotation && !engineTurn ? ` Engine played ${lastNotation}.` : ""}</>}
+        </p>
+        <a href="https://github.com/joshuachong5/Chess-Engine" target="_blank" rel="noreferrer">Engine source <ArrowIcon /></a>
       </div>
     </section>
   );

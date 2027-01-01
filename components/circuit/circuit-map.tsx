@@ -1,3 +1,4 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import { useEffect, useRef, useState } from "react";
 import { circuitStopIds, circuitStops, TRACK_LENGTH, trackPoint, type CircuitStopId } from "./track";
 import styles from "./circuit.module.css";
@@ -135,7 +136,7 @@ export function CircuitMap({ distance, currentStop, onVisitStop }: MapProps) {
               }}
             >
               <span>{circuitStops[id].label}</span>
-              <span aria-hidden="true" className={styles.mapArrow}>↗</span>
+              <ArrowIcon className={styles.mapArrow} />
             </button>
           </li>
         ))}

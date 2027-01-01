@@ -7,7 +7,7 @@ const steps = {
   predict: {
     label: "Predict",
     title: "Estimate the pose from motion",
-    description: "The extended Kalman filter (EKF) rotates the car’s velocity into the map frame to predict position and integrates yaw rate to predict heading. The motion Jacobian carries the previous covariance forward, and process noise accounts for uncertainty in the motion inputs.",
+    description: "The filter rotates the car’s velocity into the map frame to predict position and integrates yaw rate to predict heading. The motion Jacobian carries the previous covariance forward, and process noise accounts for uncertainty in the motion inputs.",
     chart: "The predicted path ends at the saved car pose, with a heading arrow and a position uncertainty ellipse. A mapped cone sits ahead of the car.",
   },
   correct: {
@@ -47,6 +47,7 @@ export function LocalizationStation({ dialogRef }: { dialogRef: RefObject<HTMLDi
       ref={dialogRef}
       className={styles.station}
       aria-labelledby="localization-station-title"
+      aria-describedby="localization-station-description"
       onClose={() => setStep("predict")}
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
@@ -58,6 +59,11 @@ export function LocalizationStation({ dialogRef }: { dialogRef: RefObject<HTMLDi
           <button type="submit" className={styles.close}>Back to garage</button>
         </form>
       </header>
+
+      <p id="localization-station-description" className={styles.intro}>
+        <strong>EKF stands for Extended Kalman Filter.</strong>{" "}
+        The filter uses the car’s motion to predict its position and heading. The localizer matches cones the car sees to cones on a known track map, and the filter uses those matches to correct the estimate.
+      </p>
 
       <div className={styles.layout}>
         <figure className={styles.figure}>

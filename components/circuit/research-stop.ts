@@ -363,7 +363,19 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
       context.fillRect(badgeLeft, 278, badgeWidth, 31);
       context.fillStyle = "#ffe3b9";
       context.textAlign = "center";
-      context.fillText("Read paper ↗", badgeLeft + badgeWidth / 2, 300, badgeWidth - 16);
+      const badgeCenter = badgeLeft + badgeWidth / 2;
+      const badgeLabel = "Read paper";
+      context.fillText(badgeLabel, badgeCenter - 8, 300);
+      const arrowX = badgeCenter + context.measureText(badgeLabel).width / 2 - 2;
+      context.strokeStyle = context.fillStyle;
+      context.lineWidth = 1.6;
+      context.beginPath();
+      context.moveTo(arrowX, 297);
+      context.lineTo(arrowX + 9, 288);
+      context.moveTo(arrowX + 3, 288);
+      context.lineTo(arrowX + 9, 288);
+      context.lineTo(arrowX + 9, 294);
+      context.stroke();
     }, anisotropy);
     poster.position.set(0, 2.06, 0.081);
     station.add(poster);
@@ -384,6 +396,5 @@ export function buildResearchStop(scene: THREE.Scene, anisotropy: number) {
     camera: plaza.localToWorld(new THREE.Vector3(-2.2, 2.16, 0.95)),
     focus: display.localToWorld(new THREE.Vector3(0, 1.7, 0)),
     posters,
-    hotspots: posters.map(({ mesh }) => mesh),
   };
 }

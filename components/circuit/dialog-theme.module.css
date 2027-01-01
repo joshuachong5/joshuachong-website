@@ -1,0 +1,13 @@
+.theme {
+  --dialog-text: #f4f7fa;
+  --dialog-muted: #d5e2eb;
+  --dialog-accent: #a8d9ff;
+  --dialog-raised: #213341;
+  --dialog-inset: #101c25;
+  --dialog-hover: #304454;
+  --line: #506472;
+  background: #17232d;
+  color: var(--dialog-text);
+}
+
+.theme::backdrop { background: #0a1019bd; }

@@ -1,3 +1,4 @@
+import { ArrowIcon } from "@/components/arrow-icon";
 import Image from "next/image";
 import { type RefObject, useEffect, useState } from "react";
 import { ChessGame } from "./chess-game";
@@ -61,15 +62,16 @@ export function ChessExhibit({ dialogRef, active, onClose }: Props) {
               I’ve always loved the calculating side of chess. When I sat down at the board, the room
               faded away and I could focus completely on the game, picturing the pieces moving in my head.
               Predicting my opponent’s replies, identifying candidate moves, and calculating the best line
-              several moves ahead taught me how to solve problems. Memorizing openings can help you prepare.
-              Once you’re on your own, it comes down to how well you calculate, whether you can see one
+              several moves ahead taught me how to solve problems. Memorizing openings can help you prepare,
+              but once you’re on your own, it comes down to how well you calculate, whether you can see one
               move further, and what your intuition tells you about the position.
             </p>
             <p>
               Google DeepMind’s AlphaZero chess engine inspired me to study computer science. In 2017,
               I watched AI change a game I loved. AlphaZero learned through self-play and went undefeated
-              in a 100-game match against Stockfish. If AI could do that in a board game I’d spent years playing,
-              what else could it do? <a href="https://arxiv.org/abs/1712.01815" target="_blank" rel="noreferrer">AlphaZero paper ↗</a>
+              in a 100-game match against Stockfish, one of the strongest chess engines at the time.
+              If AI could do that in a board game I’d spent years playing, what else could it do?{" "}
+              <a href="https://arxiv.org/abs/1712.01815" target="_blank" rel="noreferrer">AlphaZero paper <ArrowIcon /></a>
             </p>
             <p>
               While I stopped playing chess competitively at 13, I still use the same analytical thinking
@@ -98,9 +100,9 @@ export function ChessExhibit({ dialogRef, active, onClose }: Props) {
           <div className={styles.sectionHeading}>
             <h3 id="chess-gallery-title">Chess photos</h3>
             <div className={styles.galleryControls}>
-              <button type="button" className={styles.control} onClick={() => stepPhoto(-1)} aria-label="Previous photo">←</button>
+              <button type="button" className={styles.control} onClick={() => stepPhoto(-1)} aria-label="Previous photo"><ArrowIcon direction="left" /></button>
               <span aria-hidden="true">{photoIndex + 1} / {photos.length}</span>
-              <button type="button" className={styles.control} onClick={() => stepPhoto(1)} aria-label="Next photo">→</button>
+              <button type="button" className={styles.control} onClick={() => stepPhoto(1)} aria-label="Next photo"><ArrowIcon direction="right" /></button>
             </div>
           </div>
           {active && (

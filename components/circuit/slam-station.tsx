@@ -50,6 +50,7 @@ export function SlamStation({ dialogRef }: { dialogRef: RefObject<HTMLDialogElem
       ref={dialogRef}
       className={styles.station}
       aria-labelledby="slam-station-title"
+      aria-describedby="slam-station-description"
       onClose={() => {
         setStep("motion");
         setMapView("after");
@@ -65,6 +66,11 @@ export function SlamStation({ dialogRef }: { dialogRef: RefObject<HTMLDialogElem
           <button type="submit" className={styles.close}>Back to garage</button>
         </form>
       </header>
+
+      <p id="slam-station-description" className={styles.intro}>
+        <strong>SLAM stands for Simultaneous Localization and Mapping.</strong>{" "}
+        It lets the car estimate where it is while building a map of the track. In this demo, seeing the same cone twice helps refine both the car’s estimated path and the cone’s position on the map.
+      </p>
 
       <div className={styles.layout}>
         <figure className={styles.figure}>
@@ -104,9 +110,6 @@ export function SlamStation({ dialogRef }: { dialogRef: RefObject<HTMLDialogElem
         </figure>
 
         <div className={styles.details}>
-          <p className={styles.method} style={{ paddingTop: 0, paddingBottom: "0.75rem" }}>
-            The car builds a map of the cones while estimating where it is.
-          </p>
           <div className={`${styles.result} ${stepStyles.step}`}>
             <div aria-live="polite" aria-atomic="true">
               <h3>{title}</h3>

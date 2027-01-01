@@ -29,7 +29,7 @@ const courses = [
   {
     code: "15-251",
     title: "Great Ideas in Theoretical Computer Science",
-    href: "https://www.csd.cs.cmu.edu/course/15251/f25",
+    href: "https://www.csd.cs.cmu.edu/course/15251/s26",
     description: "Uses mathematical proofs and models of computation to study which problems algorithms can solve and how efficiently.",
   },
   {
@@ -47,7 +47,7 @@ const courses = [
   {
     code: "15-259",
     title: "Probability and Computing",
-    href: "https://www.cs.cmu.edu/~fsaad/teaching/15259-f25/",
+    href: "https://www.cs.cmu.edu/~harchol/PnC/class.html",
     description: "Applies probability, random variables, and statistical estimation to computing problems such as randomized algorithms and machine learning.",
   },
 ];
@@ -72,7 +72,7 @@ export function CourseworkDialog({ dialogRef }: { dialogRef: RefObject<HTMLDialo
           <li key={code} className="py-3 first:pt-0 last:pb-0">
             <h3 className="text-base leading-snug font-semibold">
               <a href={href}>
-                <span className="mr-2 font-mono text-xs whitespace-nowrap">{code}</span>{" "}
+                <span className="mr-2 whitespace-nowrap">{code}</span>{" "}
                 {title}
               </a>
             </h3>

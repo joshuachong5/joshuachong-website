@@ -1,6 +1,5 @@
 .exhibit {
-  --text: #f6eee1;
-  --line: #57736a;
+  composes: theme from "./dialog-theme.module.css";
   width: min(34rem, calc(100% - 1.5rem));
   max-height: calc(100dvh - 1.5rem);
   margin: auto;
@@ -8,11 +7,7 @@
   overscroll-behavior: contain;
   border: 1px solid var(--line);
   border-radius: 0.8rem;
-  background: #172824;
-  color: var(--text);
 }
-
-.exhibit::backdrop { background: #080f15d1; }
 
 .header {
   display: flex;
@@ -21,7 +16,7 @@
   gap: 0.75rem;
   padding: 0.8rem clamp(1rem, 4vw, 1.6rem);
   border-bottom: 1px solid var(--line);
-  background: #1d312b;
+  background: var(--dialog-raised);
 }
 
 .header h2 {
@@ -34,25 +29,24 @@
 .body { padding: clamp(1rem, 4vw, 1.6rem); }
 
 .body p {
-  color: #d0ddd4;
+  color: var(--dialog-muted);
   line-height: 1.55;
 }
 
 .body p + p { margin-top: 1rem; }
-.body a { color: #f2c58a; text-decoration: underline; text-underline-offset: 0.2em; }
-.body a:focus-visible { outline: 2px solid #f2c58a; outline-offset: 2px; }
+.body a { color: var(--dialog-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.exhibit :is(a, button):focus-visible { outline: 2px solid var(--dialog-accent); outline-offset: 2px; }
 
 .control {
   min-height: 2.75rem;
   padding: 0.45rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.35rem;
-  background: #253c34;
-  color: var(--text);
+  background: var(--dialog-inset);
+  color: var(--dialog-text);
   font-size: 0.85rem;
   font-weight: 650;
   cursor: pointer;
 }
 
-.control:hover { background: #35544a; }
-.control:focus-visible { outline: 2px solid #f2c58a; outline-offset: 2px; }
+.control:hover { background: var(--dialog-hover); }
