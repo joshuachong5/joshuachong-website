@@ -17,11 +17,13 @@ function positionFrom(moves: string[]) {
 }
 
 function gameResult(game: Chess, playerColor: Color) {
-  if (game.isCheckmate()) return game.turn() !== playerColor ? "Checkmate. You won." : "Checkmate. The engine won.";
-  if (game.isStalemate()) return "Draw by stalemate.";
-  if (game.isThreefoldRepetition()) return "Draw by threefold repetition.";
-  if (game.isInsufficientMaterial()) return "Draw by insufficient material.";
-  if (game.isDrawByFiftyMoves()) return "Draw by the fifty-move rule.";
+  if (game.isCheckmate()) {
+    return { title: game.turn() !== playerColor ? "You win" : "Engine wins", reason: "Checkmate." };
+  }
+  if (game.isStalemate()) return { title: "Draw", reason: "Stalemate." };
+  if (game.isThreefoldRepetition()) return { title: "Draw", reason: "Threefold repetition." };
+  if (game.isInsufficientMaterial()) return { title: "Draw", reason: "Insufficient material." };
+  if (game.isDrawByFiftyMoves()) return { title: "Draw", reason: "Fifty-move rule." };
 }
 
 type EngineReply = { id: number; move?: string; error?: boolean };
@@ -37,9 +39,11 @@ export function ChessGame({ active }: { active: boolean }) {
   const sequence = useRef(0);
   const buttons = useRef(new Map<Square, HTMLButtonElement>());
   const promotionControl = useRef<HTMLButtonElement>(null);
+  const statusMessage = useRef<HTMLParagraphElement>(null);
 
   const game = useMemo(() => positionFrom(moves), [moves]);
   const result = gameResult(game, playerColor);
+  const finished = Boolean(result);
   const engineTurn = game.turn() !== playerColor;
   const squares = playerColor === "w" ? whiteSquares : blackSquares;
   const targets = selected ? game.moves({ square: selected, verbose: true }) : [];
@@ -56,7 +60,7 @@ export function ChessGame({ active }: { active: boolean }) {
   }, [active]);
 
   useEffect(() => {
-    if (!active || !engineTurn || result || engineError) return;
+    if (!active || !engineTurn || finished || engineError) return;
 
     const id = ++sequence.current;
     const legalMoves = game.moves({ verbose: true }).map(({ lan }) => lan);
@@ -94,11 +98,15 @@ export function ChessGame({ active }: { active: boolean }) {
       engine.removeEventListener("message", receive);
       engine.removeEventListener("error", fail);
     };
-  }, [active, engineError, engineTurn, game, moves, result]);
+  }, [active, engineError, engineTurn, finished, game, moves]);
 
   useEffect(() => {
     if (promotion) promotionControl.current?.focus();
   }, [promotion]);
+
+  useEffect(() => {
+    if (finished) statusMessage.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [finished]);
 
   function resetGame(color: Color) {
     sequence.current += 1;
@@ -133,8 +141,8 @@ export function ChessGame({ active }: { active: boolean }) {
     }
   }
 
-  const status = result ?? (engineError ? "The engine couldn’t move. Start a new game to try again."
-    : engineTurn ? "Engine thinking…" : game.isCheck() ? "Your king is in check." : "Your move.");
+  const status = engineError ? "The engine couldn’t move. Start a new game to try again."
+    : engineTurn ? "Engine thinking…" : game.isCheck() ? "Your king is in check." : "Your move.";
 
   return (
     <section className={styles.game} aria-labelledby="chess-play-title">
@@ -213,7 +221,10 @@ export function ChessGame({ active }: { active: boolean }) {
         </div>
       )}
       <div className={styles.gameFooter}>
-        <p role="status">{status}{lastNotation && !engineTurn ? ` Engine played ${lastNotation}.` : ""}</p>
+        <p ref={statusMessage} role="status" aria-atomic="true" data-result={finished || undefined}>
+          {result ? <><strong>{result.title}</strong><span>{result.reason}</span></>
+            : <>{status}{lastNotation && !engineTurn ? ` Engine played ${lastNotation}.` : ""}</>}
+        </p>
         <a href="https://github.com/joshuachong5/Chess-Engine" target="_blank" rel="noreferrer">Engine source <ArrowIcon /></a>
       </div>
     </section>

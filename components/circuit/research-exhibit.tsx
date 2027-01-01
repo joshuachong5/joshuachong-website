@@ -20,16 +20,10 @@ export function ResearchExhibit({ paper, dialogRef }: { paper: ResearchPublicati
       </header>
       <article className={styles.body}>
         <h3 className="text-lg leading-snug font-semibold">{paper.question.join(" ")}</h3>
-        <p className="mt-2!">{paper.answer}</p>
         <h4 className="mt-4 text-sm font-semibold text-(--dialog-accent)">Key takeaways</h4>
         <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed text-(--dialog-muted)">
           {paper.takeaways.map((takeaway) => <li key={takeaway}>{takeaway}</li>)}
         </ul>
-        <p className="text-sm">
-          <strong>Data it can collect</strong>
-          <br />
-          {paper.dataCollected.join(" · ")}
-        </p>
         <div className="mt-5 border-t border-[var(--line)] pt-4">
           <h4 className="text-sm font-semibold text-(--dialog-accent)">My contribution</h4>
           <p className="text-sm">

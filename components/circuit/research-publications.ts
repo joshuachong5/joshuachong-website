@@ -4,10 +4,7 @@ export const researchPublications = [
     shortTitle: "VR and AR workplaces",
     posterTheme: "VR & AR IN THE WORKPLACE",
     question: ["Who can participate,", "and how do we keep", "them safe?"],
-    answer:
-      "Design immersive workplaces for people with different access needs, set rules to protect workers from surveillance, and explain what data employers collect and why.",
     topics: "Accessibility and safety",
-    dataCollected: ["Head motion", "Eye gaze", "Room scans"],
     posterAccent: "#77d5c4",
     posterVenue: "IHSI 2025",
     title:
@@ -31,10 +28,7 @@ export const researchPublications = [
     shortTitle: "Self-driving car data ethics",
     posterTheme: "DATA ETHICS IN SELF-DRIVING CARS",
     question: ["What does the car know", "about you, and who can", "access it?"],
-    answer:
-      "Self-driving cars can record where you travel and what their cameras see, so operators should tell riders what they collect, who can access it, and what choices riders have.",
     topics: "Privacy, security, and transparency",
-    dataCollected: ["Road imagery", "GPS position", "Speed"],
     posterAccent: "#f2bd77",
     posterVenue: "NHSJS · 2024",
     title: "A Literature Review of Data Ethics in Autonomous Vehicles",
@@ -44,8 +38,8 @@ export const researchPublications = [
     summary:
       "Collected and reviewed research on data privacy, cybersecurity, and transparency in autonomous vehicles. Examined how human psychology shapes perceptions of autonomous systems.",
     takeaways: [
-      "Anonymization has limits, and greater vehicle connectivity creates more opportunities for collected data to be misused.",
-      "The review calls for stronger cybersecurity and clearer explanations of what vehicle data is collected and how it is used.",
+      "Self-driving cars can record where you travel and what their cameras see. Anonymization has limits, and greater vehicle connectivity creates more opportunities for that data to be misused.",
+      "The review calls for stronger cybersecurity and clearer explanations of what vehicle data is collected, how it is used, and who can access it.",
       "It proposes a short online course covering data collection, use, and passengers’ choices, and calls for research to test whether that education helps.",
     ],
     href: "https://nhsjs.com/2024/a-literature-review-of-data-ethics-in-autonomous-vehicles/",

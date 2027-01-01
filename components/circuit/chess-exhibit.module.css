@@ -170,6 +170,21 @@
 .gameFooter { align-items: baseline; flex-wrap: wrap; margin-top: 0.68rem; }
 .gameFooter p, .gameFooter a { font-size: 0.83rem; }
 .gameFooter p { color: var(--dialog-muted); }
+.gameFooter p[data-result] {
+  flex-basis: 100%;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--dialog-accent);
+  border-radius: 0.4rem;
+  background: var(--dialog-raised);
+  font-size: 0.9rem;
+}
+.gameFooter p[data-result] strong {
+  color: var(--dialog-text);
+  font-size: clamp(1.2rem, 3vw, 1.55rem);
+  line-height: 1.2;
+}
 .exhibit a { color: var(--dialog-accent); text-decoration: underline; text-underline-offset: 0.2em; }
 
 .engineNote {
