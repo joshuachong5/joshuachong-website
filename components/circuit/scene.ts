@@ -265,35 +265,6 @@ function buildLocalizationEquipment(station: THREE.Group) {
   const rubber = paint(0x22292e);
   const aluminum = paint(0xaebdc3, 0.45);
 
-  const wheelStack = new THREE.Group();
-  wheelStack.position.set(-1.02, 0.04, 1.58);
-  station.add(wheelStack);
-  const tireProfile = [
-    [0.205, 0], [0.278, 0.007], [0.311, 0.03],
-    [0.323, 0.062], [0.323, 0.14], [0.311, 0.172],
-    [0.278, 0.195], [0.205, 0.202], [0.205, 0],
-  ].map(([radius, height]) => new THREE.Vector2(radius, height));
-  const tireGeometry = new THREE.LatheGeometry(tireProfile, 36);
-  const rimGeometry = new THREE.RingGeometry(0.178, 0.211, 36);
-  const hubGeometry = new THREE.CylinderGeometry(0.063, 0.063, 0.03, 16);
-  for (const height of [0, 0.202, 0.404]) {
-    const tire = new THREE.Mesh(tireGeometry, rubber);
-    tire.position.y = height;
-    wheelStack.add(tire);
-    const rim = new THREE.Mesh(rimGeometry, aluminum);
-    rim.rotation.x = -Math.PI / 2;
-    rim.position.y = height + 0.188;
-    wheelStack.add(rim);
-  }
-  const hub = new THREE.Mesh(hubGeometry, aluminum);
-  hub.position.y = 0.568;
-  wheelStack.add(hub);
-  for (let spoke = 0; spoke < 6; spoke += 1) {
-    const angle = spoke * Math.PI / 3;
-    const bar = box(wheelStack, aluminum, [0.145, 0.032, 0.033], [0.114 * Math.cos(angle), 0.565, -0.114 * Math.sin(angle)]);
-    bar.rotation.y = angle;
-  }
-
   const lidar = new THREE.Group();
   lidar.position.set(-0.34, 1.175, -0.42);
   lidar.rotation.y = -Math.PI / 6;
@@ -577,6 +548,145 @@ function attachStationTitle(panel: StationPanel, project: (typeof projectStation
   return title;
 }
 
+function buildGarageWheelStack(garage: THREE.Group) {
+  const rubber = paint(0x22292e);
+  const aluminum = paint(0xaebdc3, 0.45);
+
+  const wheelStack = new THREE.Group();
+  wheelStack.position.set(1.24, -0.02, GARAGE_WIDTH / 2 + 0.56);
+  garage.add(wheelStack);
+  const tireHeight = 0.202;
+  const tireCount = 4;
+  const tireProfile = [
+    [0.205, 0], [0.278, 0.007], [0.311, 0.03],
+    [0.323, 0.062], [0.323, 0.14], [0.311, 0.172],
+    [0.278, 0.195], [0.205, tireHeight], [0.205, 0],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height));
+  const tireGeometry = new THREE.LatheGeometry(tireProfile, 36);
+  const rimGeometry = new THREE.RingGeometry(0.178, 0.211, 36);
+  const hubGeometry = new THREE.CylinderGeometry(0.063, 0.063, 0.03, 16);
+  for (let index = 0; index < tireCount; index += 1) {
+    const height = index * tireHeight;
+    const tire = new THREE.Mesh(tireGeometry, rubber);
+    tire.position.y = height;
+    wheelStack.add(tire);
+    const rim = new THREE.Mesh(rimGeometry, aluminum);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = height + 0.188;
+    wheelStack.add(rim);
+  }
+  const topTireY = (tireCount - 1) * tireHeight;
+  const hub = new THREE.Mesh(hubGeometry, aluminum);
+  hub.position.y = topTireY + 0.164;
+  wheelStack.add(hub);
+  for (let spoke = 0; spoke < 6; spoke += 1) {
+    const angle = spoke * Math.PI / 3;
+    const bar = box(wheelStack, aluminum, [0.145, 0.032, 0.033], [0.114 * Math.cos(angle), topTireY + 0.161, -0.114 * Math.sin(angle)]);
+    bar.rotation.y = angle;
+  }
+}
+
+function buildGarageServiceTools(garage: THREE.Group, raceRed: THREE.Material) {
+  const steel = paint(0x3b454b, 0.53);
+  const aluminum = paint(0xb1bfc3, 0.39);
+  const rubber = paint(0x252b30);
+  const wallOffset = GARAGE_WIDTH / 2 + 0.52;
+
+  const toolbox = new THREE.Group();
+  toolbox.position.set(2.43, -0.02, wallOffset);
+  garage.add(toolbox);
+  box(toolbox, raceRed, [1.04, 0.64, 0.53], [0, 0.465, 0]);
+  box(toolbox, steel, [1.07, 0.06, 0.55], [0, 0.15, 0]);
+  box(toolbox, rubber, [1.08, 0.045, 0.56], [0, 0.805, 0]);
+  box(toolbox, steel, [0.96, 0.57, 0.037], [0, 0.473, 0.269]);
+  for (const height of [0.294, 0.473, 0.652]) {
+    box(toolbox, raceRed, [0.925, 0.157, 0.036], [0, height, 0.294]);
+    box(toolbox, aluminum, [0.59, 0.026, 0.041], [0, height + 0.032, 0.32]);
+  }
+
+  const caster = new THREE.CylinderGeometry(0.067, 0.067, 0.044, 12);
+  for (const x of [-0.415, 0.415]) {
+    for (const z of [-0.19, 0.19]) {
+      const wheel = new THREE.Mesh(caster, rubber);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(x, 0.067, z);
+      toolbox.add(wheel);
+      box(toolbox, steel, [0.07, 0.083, 0.06], [x, 0.115, z]);
+    }
+  }
+
+  const jack = new THREE.Group();
+  jack.position.set(3.65, -0.02, wallOffset);
+  garage.add(jack);
+  for (const z of [-0.13, 0.13]) {
+    box(jack, steel, [0.92, 0.085, 0.071], [0, 0.091, z]);
+  }
+  box(jack, steel, [0.2, 0.08, 0.29], [0.33, 0.094, 0]);
+  box(jack, raceRed, [0.57, 0.065, 0.13], [-0.075, 0.134, 0]).rotation.z = -0.15;
+  const saddle = new THREE.Mesh(new THREE.CylinderGeometry(0.083, 0.069, 0.037, 16), aluminum);
+  saddle.position.set(-0.345, 0.194, 0);
+  jack.add(saddle);
+
+  const jackWheel = new THREE.CylinderGeometry(0.055, 0.055, 0.044, 12);
+  for (const x of [-0.36, 0.355]) {
+    for (const z of [-0.177, 0.177]) {
+      const wheel = new THREE.Mesh(jackWheel, rubber);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(x, 0.055, z);
+      jack.add(wheel);
+    }
+  }
+
+  const handleBase = new THREE.Vector3(0.29, 0.14, 0);
+  const handleTip = new THREE.Vector3(0.98, 0.73, 0);
+  const handleDirection = handleTip.clone().sub(handleBase);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, handleDirection.length(), 12), aluminum);
+  handle.position.copy(handleBase).lerp(handleTip, 0.5);
+  handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), handleDirection.normalize());
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.19, 12), rubber);
+  grip.position.copy(handleTip).addScaledVector(handleDirection, -0.095);
+  grip.quaternion.copy(handle.quaternion);
+  jack.add(handle, grip);
+}
+
+function buildGarageConeStacks(garage: THREE.Group, coneGeometry: THREE.CylinderGeometry) {
+  const conesPerStack = 14;
+  const { height: coneHeight, radiusBottom, radiusTop, radialSegments } = coneGeometry.parameters;
+  const stripeBottom = 0.45;
+  const stripeTop = 0.7;
+  const stripeGeometry = new THREE.CylinderGeometry(
+    THREE.MathUtils.lerp(radiusBottom, radiusTop, stripeTop) + 0.001,
+    THREE.MathUtils.lerp(radiusBottom, radiusTop, stripeBottom) + 0.001,
+    coneHeight * (stripeTop - stripeBottom),
+    radialSegments,
+    1,
+    true,
+  );
+  stripeGeometry.translate(0, coneHeight * ((stripeBottom + stripeTop) / 2 - 0.5), 0);
+
+  const stacks = [
+    { x: 5.0, color: 0xf5c52d, stripeColor: 0x15191c },
+    { x: 5.65, color: 0x2483e1, stripeColor: 0xf2f4f5 },
+  ];
+  for (const { x, color, stripeColor } of stacks) {
+    const stack = new THREE.Group();
+    stack.position.set(x, -0.02, GARAGE_WIDTH / 2 + 0.52);
+    garage.add(stack);
+
+    const coneMaterial = paint(color);
+    const stripeMaterial = paint(stripeColor);
+    for (let index = 0; index < conesPerStack; index += 1) {
+      const height = index * 0.087;
+      box(stack, coneMaterial, [0.44, 0.043, 0.44], [0, height + 0.022, 0]);
+      const cone = new THREE.Mesh(coneGeometry, coneMaterial);
+      cone.add(new THREE.Mesh(stripeGeometry, stripeMaterial));
+      cone.scale.setScalar(0.85);
+      cone.position.y = height + 0.25;
+      stack.add(cone);
+    }
+  }
+}
+
 function buildGarageFrontage(garage: THREE.Group, raceRed: THREE.Material) {
   const steel = paint(0x38434b, 0.56);
   const plinth = paint(0x807d73);
@@ -654,6 +764,9 @@ function buildGarage(scene: THREE.Scene, signAnisotropy: number) {
   box(garage, fascia, [0.65, 1.16, GARAGE_WIDTH + 0.48], [-0.66, 4.03, 0]);
   box(garage, raceRed, [0.08, 0.085, GARAGE_WIDTH + 0.48], [-1.02, 3.49, 0]);
   buildGarageFrontage(garage, raceRed);
+  buildGarageWheelStack(garage);
+  buildGarageServiceTools(garage, raceRed);
+  buildGarageConeStacks(garage, coneGeometry);
   box(interior, concrete, [GARAGE_DEPTH + 0.2, 0.08, GARAGE_WIDTH], [GARAGE_DEPTH / 2, 0, 0]);
   box(interior, innerWall, [0.25, 4.05, GARAGE_WIDTH], [GARAGE_DEPTH, 2.02, 0]);
   box(interior, wallBase, [0.025, 0.55, 12.8], [GARAGE_DEPTH - 0.14, 0.31, 0]);
