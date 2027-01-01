@@ -29,7 +29,7 @@ export function SiteHeader({ onHome }: { onHome: () => void }) {
           >
             Coursework
           </button>
-          <a href={socialLinks.resume}>Résumé</a>
+          <a href={socialLinks.resume}>Resume</a>
           <a href={socialLinks.email}>Contact <ArrowIcon /></a>
         </nav>
       </header>
