@@ -797,6 +797,55 @@
   }
 }
 
+@media (orientation: landscape) and (max-height: 500px) {
+  .vexReplay {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.65rem;
+    bottom: 0.55rem;
+    padding: 0.5rem 0.65rem;
+  }
+
+  .replayHeading {
+    grid-column: 1 / -1;
+  }
+
+  .replayHeading p {
+    display: none;
+  }
+
+  .replayTimeline {
+    margin: 0;
+  }
+
+  .replayButtons {
+    align-self: end;
+  }
+
+  .replayComparison {
+    top: 0.5rem;
+    width: min(7rem, 30svh);
+  }
+
+  .replayComparison:not([hidden]) + .vexReplay {
+    left: auto;
+    width: min(32rem, 100% - 2 * var(--side) - min(7rem, 30svh) - 0.5rem);
+  }
+
+  .run[data-vex-replay] .map {
+    top: 0.5rem;
+    bottom: auto;
+  }
+
+  .run[data-vex-replay] .mapToggle {
+    min-height: 2.75rem;
+  }
+
+  .run[data-vex-replay] .mapGraphic {
+    display: none;
+  }
+}
+
 .action {
   white-space: nowrap;
 }
@@ -920,6 +969,26 @@
   .locationLabel {
     font-size: 0.65rem;
     letter-spacing: 0.06em;
+  }
+}
+
+@media (max-width: 340px) {
+  .header {
+    padding-inline: 0.5rem;
+  }
+
+  .header,
+  .headerLinks {
+    gap: 0.375rem;
+  }
+
+  .wordmark,
+  .headerLinks {
+    font-size: 0.75rem;
+  }
+
+  .headerLinks a > svg {
+    inline-size: 0;
   }
 }
 
