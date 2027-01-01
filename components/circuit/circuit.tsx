@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowIcon } from "@/components/arrow-icon";
+import { SiteHeader } from "@/components/site-header";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { profile } from "@/data/site";
 import { CircuitMap } from "./circuit-map";
@@ -321,7 +322,11 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
     }
   }
 
-  return (
+  return (<>
+    <SiteHeader onHome={() => {
+      lookIntoStop(null);
+      jump(0);
+    }} />
     <main
       ref={run}
       className={`${styles.run} ${headingFontClassName}`}
@@ -573,5 +578,5 @@ export function Circuit({ headingFontClassName }: { headingFontClassName: string
       ))}
       <MathExhibit dialogRef={mathDialog} />
     </main>
-  );
+  </>);
 }
