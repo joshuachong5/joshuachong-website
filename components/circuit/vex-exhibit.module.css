@@ -71,6 +71,17 @@
 .section h4 { color: #f4f7fa; font-size: 1.02rem; font-weight: 720; }
 .section p { color: var(--body); }
 
+.pathPlanning { margin-top: 1rem; }
+.pathPlanning ol {
+  display: grid;
+  gap: 0.32rem;
+  margin: 0.38rem 0 0.6rem;
+  padding-left: 1.35rem;
+  list-style: decimal;
+  color: var(--body);
+}
+.pathPlanning strong { color: #f4f7fa; }
+
 .choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .choices button {
   min-height: 2.75rem;

@@ -6,7 +6,7 @@ const lookaheads = { Shorter: 43, Longer: 79 } as const;
 const traces = { Shorter: tracePursuit(lookaheads.Shorter), Longer: tracePursuit(lookaheads.Longer) };
 const stages = [
   { title: "Estimate pose", description: "Tracking wheels measure forward and sideways movement. Rotate those changes by the inertial heading, then add them to the field position. The trail shows how the estimated position builds up." },
-  { title: "Find lookahead", description: "A circle centered on the robot intersects the path ahead. That intersection is the steering target. The closest point supplies the speed target." },
+  { title: "Find lookahead", description: "A circle centered on the robot intersects the path ahead to find the steering target. The controller gets its target speed from the precomputed speed at the closest point on the path." },
   { title: "Command the wheels", description: "The robot aims along an arc toward the lookahead point. The outside drive wheels get a larger command than the inside wheels so the robot follows that arc." },
 ] as const;
 
@@ -96,6 +96,15 @@ export function VexPursuitDemo() {
     <section className={styles.section} aria-labelledby="vex-pursuit-title">
       <h3 id="vex-pursuit-title">Odometry and adaptive pure pursuit</h3>
       <p>I independently implemented the odometry and path follower in C++ for VEX V5. I used <a href="https://www.chiefdelphi.com/uploads/default/original/3X/b/8/b8add994cc28d4bfd770a43912969f6ed1622cf2.pdf">FRC Team 1712’s <cite>Implementation of the Adaptive Pure Pursuit Controller</cite></a> as a reference.</p>
+      <div className={styles.pathPlanning}>
+        <h4>How I generated the path</h4>
+        <ol>
+          <li><strong>Lay out the route.</strong> I chose a few waypoints on the field and filled in the gaps with evenly spaced points along each segment.</li>
+          <li><strong>Smooth the turns.</strong> I repeatedly adjusted the interior points toward their neighbors, balancing a smoother path with staying close to the original route.</li>
+          <li><strong>Assign target speeds.</strong> I estimated curvature from each point and its two neighbors, then capped speeds on tighter turns and applied an overall speed limit. Starting at zero speed at the finish, I worked backward to give the robot enough room to slow down within the braking limit.</li>
+        </ol>
+        <p>I generated the points and speeds offline and loaded them into the VEX program. During a run, odometry estimates where the robot is, and pure pursuit uses that estimate to follow the prepared path.</p>
+      </div>
       <div className={styles.demo}>
         <div className={styles.choices} role="group" aria-label="Path following steps">
           {stages.map(({ title }, number) => <button key={title} type="button" aria-pressed={stage === number} onClick={() => setStage(number)}>{title}</button>)}
@@ -116,17 +125,14 @@ export function VexPursuitDemo() {
               Position along the demo
               <input type="range" min={0} max={100} value={progress} onChange={(event) => setProgress(event.target.valueAsNumber)} />
             </label>
-            <div>
+            {stage > 0 && <div>
               <p className={styles.controlLabel}>Lookahead distance</p>
               <div className={styles.choices} role="group" aria-label="Lookahead distance">
                 {Object.keys(lookaheads).map((option) => (
-                  <button key={option} type="button" aria-pressed={lookahead === option} onClick={() => {
-                    setLookahead(option as keyof typeof lookaheads);
-                    if (stage === 0) setStage(1);
-                  }}>{option}</button>
+                  <button key={option} type="button" aria-pressed={lookahead === option} onClick={() => setLookahead(option as keyof typeof lookaheads)}>{option}</button>
                 ))}
               </div>
-            </div>
+            </div>}
             {stage === 2 && <div className={styles.wheelCommands}>
               <p className={styles.controlLabel}>Relative wheel commands <span>{wheelBalance}</span></p>
               <div>Left <meter aria-label="Left wheel command" min={0} max={1.3} value={frame.left} /></div>
@@ -134,7 +140,7 @@ export function VexPursuitDemo() {
             </div>}
           </div>
         </div>
-        <p className={styles.demoNote}>Illustrative path-following demo using simulated motion.</p>
+        <p className={styles.demoNote}>Illustrative demo showing path following on an example route.</p>
       </div>
     </section>
   );
