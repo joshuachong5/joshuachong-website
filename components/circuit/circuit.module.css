@@ -861,6 +861,11 @@
   text-align: right;
 }
 
+:global(html):has(.run),
+:global(body):has(.run) {
+  background: #111a24;
+}
+
 :global(html):has(.run) {
   scrollbar-gutter: stable;
 }
